@@ -99,6 +99,8 @@ def configure_auth(app, base):
     def check_csrf():
         if request.method != 'POST' or not app.config['CSRF_ENABLED']:
             return None
+        if request.endpoint == 'analyze_path_api' and not session.get('role'):
+            return None  # Let the API return an explicit 401; authenticated calls still require CSRF.
         submitted = request.form.get('csrf_token', request.headers.get('X-CSRF-Token', ''))
         expected = session.get('_csrf', '')
         try:

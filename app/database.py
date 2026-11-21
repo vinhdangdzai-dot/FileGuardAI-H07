@@ -1,6 +1,8 @@
 """Small SQLite event store. SQL queries use bound parameters."""
 import sqlite3
 import math
+import hashlib
+import json
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +35,34 @@ CREATE TABLE IF NOT EXISTS processing_timings (
  total_ms REAL NOT NULL CHECK(total_ms >= 0));
 CREATE TRIGGER IF NOT EXISTS processing_timings_no_update BEFORE UPDATE ON processing_timings
 BEGIN SELECT RAISE(ABORT, 'processing_timings is append-only'); END;
+CREATE TABLE IF NOT EXISTS decision_sources (
+ event_id INTEGER PRIMARY KEY REFERENCES access_logs(id),
+ source TEXT NOT NULL CHECK(source IN ('path_policy','ips_policy','authorization','filesystem','ids_enforcement')));
+CREATE TRIGGER IF NOT EXISTS decision_sources_no_update BEFORE UPDATE ON decision_sources
+BEGIN SELECT RAISE(ABORT, 'decision_sources is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS decision_sources_no_delete BEFORE DELETE ON decision_sources
+BEGIN SELECT RAISE(ABORT, 'decision_sources is append-only'); END;
+CREATE TABLE IF NOT EXISTS analysis_events (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ created_at TEXT NOT NULL,
+ client_ip TEXT NOT NULL,
+ actor_role TEXT NOT NULL CHECK(actor_role IN ('admin','auditor','user')),
+ endpoint TEXT NOT NULL,
+ path_digest TEXT NOT NULL,
+ indicators_json TEXT NOT NULL,
+ ml_score REAL,
+ ml_label TEXT NOT NULL,
+ action TEXT NOT NULL CHECK(action IN ('ALLOW','BLOCK')),
+ http_status INTEGER NOT NULL CHECK(http_status IN (200,403)),
+ reason TEXT NOT NULL,
+ decision_source TEXT NOT NULL CHECK(decision_source IN ('path_policy','ips_policy','authorization','ids_enforcement')),
+ enforcement_mode TEXT NOT NULL CHECK(enforcement_mode IN ('monitor','block')),
+ duration_ms REAL NOT NULL CHECK(duration_ms >= 0));
+CREATE INDEX IF NOT EXISTS idx_analysis_events_created ON analysis_events(created_at);
+CREATE TRIGGER IF NOT EXISTS analysis_events_no_update BEFORE UPDATE ON analysis_events
+BEGIN SELECT RAISE(ABORT, 'analysis_events is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS analysis_events_no_delete BEFORE DELETE ON analysis_events
+BEGIN SELECT RAISE(ABORT, 'analysis_events is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS processing_timings_no_delete BEFORE DELETE ON processing_timings
 BEGIN SELECT RAISE(ABORT, 'processing_timings is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS download_context_no_update BEFORE UPDATE ON download_context
@@ -83,7 +113,8 @@ def _finite_number(value):
         return False
 
 
-def insert_log(db_path, ip, path, score, ml_label, action, status, reason, duration_ms, *, context=None, timing=None):
+def insert_log(db_path, ip, path, score, ml_label, action, status, reason, duration_ms, *, context=None, timing=None,
+               decision_source=None):
     if not all(isinstance(x, str) for x in (ip, path, ml_label, action, reason)) or not ip or not reason:
         raise ValueError('Invalid log text fields')
     if ml_label not in LABELS or {'ALLOW': 200, 'BLOCK': 403, 'MISS': 404}.get(action) != status or type(status) is not int:
@@ -109,6 +140,9 @@ def insert_log(db_path, ip, path, score, ml_label, action, status, reason, durat
                 or any(not _finite_number(timing[key]) or timing[key] < 0 for key in timing)
                 or timing['total_ms'] + 1e-9 < timing['ids_ms'] + timing['ips_ms']):
             raise ValueError('Invalid processing timing')
+    if decision_source is not None and decision_source not in {
+            'path_policy','ips_policy','authorization','filesystem','ids_enforcement'}:
+        raise ValueError('Invalid decision source')
     with closing(connect(db_path)) as con, con:
         cursor = con.execute('''INSERT INTO access_logs
             (created_at, client_ip, requested_path, ml_score, ml_label,
@@ -123,10 +157,49 @@ def insert_log(db_path, ip, path, score, ml_label, action, status, reason, durat
         if timing is not None:
             con.execute('INSERT INTO processing_timings VALUES(?,?,?,?)',
                         (event_id,timing['ids_ms'],timing['ips_ms'],timing['total_ms']))
+        if decision_source is not None:
+            con.execute('INSERT INTO decision_sources VALUES(?,?)',(event_id,decision_source))
         # Same transaction: an alert is durable before any Gemini work is queued.
         record_alert(con,event_id,ip,path,action,ml_label,
                      path_blocked=None if context is None else context['path_outcome']=='rejected')
         return event_id
+
+
+def insert_analysis_event(db_path, ip, role, endpoint, path, indicators, score, label,
+                          action, status, reason, source, mode, duration_ms):
+    if (role not in {'admin','auditor','user'} or endpoint != '/api/v1/analyze'
+            or label not in LABELS or action not in {'ALLOW','BLOCK'}
+            or {'ALLOW':200,'BLOCK':403}[action] != status
+            or source not in {'path_policy','ips_policy','authorization','ids_enforcement'}
+            or mode not in {'monitor','block'} or not _finite_number(duration_ms) or duration_ms < 0
+            or score is not None and (not _finite_number(score) or not 0 <= score <= 1)
+            or not isinstance(path,str) or not isinstance(indicators,dict)):
+        raise ValueError('Invalid analysis event')
+    safe_indicators={key:value for key,value in indicators.items()
+                     if key in {'parent_components','absolute_style','backslash','structural_encoding','remaining_decode_changes'}
+                     and type(value) in {int,bool}}
+    with closing(connect(db_path)) as db,db:
+        cursor=db.execute('''INSERT INTO analysis_events
+            (created_at,client_ip,actor_role,endpoint,path_digest,indicators_json,ml_score,ml_label,
+             action,http_status,reason,decision_source,enforcement_mode,duration_ms)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (datetime.now(timezone.utc).isoformat(timespec='seconds'),ip,role,endpoint,
+             hashlib.sha256(path.encode('utf-8')).hexdigest(),json.dumps(safe_indicators,sort_keys=True),
+             score,label,action,status,reason,source,mode,duration_ms))
+        return cursor.lastrowid
+
+
+def automation_statistics(db_path):
+    with closing(connect(db_path)) as db:
+        downloads=db.execute('SELECT COUNT(*) FROM access_logs').fetchone()[0]
+        api=dict(db.execute('''SELECT COUNT(*) AS api_total,
+            COALESCE(SUM(action='BLOCK'),0) AS api_blocked,
+            COALESCE(SUM(ml_label='suspicious'),0) AS api_suspicious,
+            COALESCE(SUM(decision_source='ids_enforcement'),0) AS ai_blocks,
+            COALESCE(SUM(decision_source='ips_policy'),0) AS policy_blocks
+            FROM analysis_events''').fetchone())
+        recent=[dict(row) for row in db.execute('SELECT * FROM analysis_events ORDER BY id DESC LIMIT 50')]
+    return {'total_analyzed':downloads+api['api_total'],'download_total':downloads,**api,'recent':recent}
 
 
 def download_statistics(db_path, **filters):
@@ -176,7 +249,8 @@ def ips_statistics(db_path):
 def recent_logs(db_path, limit=100, action=None, ml_label=None, http_status=None, start=None, end=None):
     where, params = where_clause(action=action, ml_label=ml_label, http_status=http_status, start=start, end=end)
     with closing(connect(db_path)) as con, con:
-        query = 'SELECT * FROM access_logs' + where + ' ORDER BY id DESC LIMIT ?'
+        query = '''SELECT access_logs.*,decision_sources.source AS decision_source
+            FROM access_logs LEFT JOIN decision_sources ON decision_sources.event_id=access_logs.id''' + where + ' ORDER BY access_logs.id DESC LIMIT ?'
         params.append(max(1, min(int(limit), 500)))
         return [dict(x) for x in con.execute(query, params)]
 

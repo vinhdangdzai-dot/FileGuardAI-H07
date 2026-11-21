@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from flask import (Flask, abort, flash, redirect, render_template, request,
+from flask import (Flask, abort, flash, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
 from .passwords import check_password_hash, password_hash as hash_password, PasswordBusy
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -29,6 +29,10 @@ from .security import RejectedPath, list_allowed_files, open_authorized
 from .documents import catalog, visibility, enforce, LoginRequired
 
 BASE = Path(__file__).resolve().parent.parent
+
+
+class AIEnforcementBlock(PermissionError):
+    """A configured IDS blocking policy denied an otherwise safe path."""
 
 
 def create_app(config=None):
@@ -54,9 +58,22 @@ def create_app(config=None):
         ADMIN_PASSWORD_HASH=os.environ.get('ADMIN_PASSWORD_HASH'),
         AUDITOR_PASSWORD_HASH=os.environ.get('AUDITOR_PASSWORD_HASH'),
         MAX_CONTENT_LENGTH=32 * 1024,
+        AI_ENFORCEMENT_MODE=os.environ.get('AI_ENFORCEMENT_MODE','monitor'),
+        AI_BLOCK_THRESHOLD=os.environ.get('AI_BLOCK_THRESHOLD','0.5'),
+        AI_ANALYZE_RATE_LIMIT=os.environ.get('AI_ANALYZE_RATE_LIMIT','30'),
     )
     if config:
         app.config.update(config)
+    enforcement_mode=str(app.config['AI_ENFORCEMENT_MODE']).strip().lower()
+    if enforcement_mode not in {'monitor','block'}:
+        raise ValueError('AI_ENFORCEMENT_MODE must be monitor or block')
+    try:
+        block_threshold=float(app.config['AI_BLOCK_THRESHOLD'])
+        analyze_rate_limit=int(app.config['AI_ANALYZE_RATE_LIMIT'])
+    except (TypeError,ValueError):
+        raise ValueError('Invalid AI enforcement numeric configuration') from None
+    if not 0 <= block_threshold <= 1 or not 1 <= analyze_rate_limit <= 300:
+        raise ValueError('AI enforcement configuration outside safe limits')
     if app.config.get('TESTING') and 'ADMIN_PASSWORD' not in (config or {}):
         app.config['ADMIN_PASSWORD'] = 'test-only-secret'
     private_base = Path(app.config['DATABASE']).parent if app.testing else BASE / 'instance'
@@ -207,6 +224,7 @@ def create_app(config=None):
         ip = request.remote_addr or 'unknown'
         f = None
         context={'path_outcome':'rejected','visibility':'unknown','access_outcome':'not_applicable'}
+        decision_source='ips_policy'
         authenticated=session.get('role') in {'admin','auditor','user'}
         try:
             if len(request.args.getlist('path')) != 1:
@@ -214,6 +232,8 @@ def create_app(config=None):
             context['visibility']=visibility(root,raw)
             context['path_outcome']='permitted'
             enforce(context['visibility'],authenticated)
+            if enforcement_mode=='block' and score is not None and score >= block_threshold:
+                raise AIEnforcementBlock('Yêu cầu bị chặn bởi chế độ thực thi IDS đã cấu hình.')
             context['access_outcome']='allowed'
             f = open_authorized(root, raw)
             context['visibility']=visibility(root,raw,f)
@@ -225,25 +245,35 @@ def create_app(config=None):
                                  mimetype='application/octet-stream')
             response.call_on_close(f.close)
             action, status, reason = 'ALLOW', 200, 'Nằm trong thư mục cho phép'
+            decision_source='path_policy'
+        except AIEnforcementBlock as exc:
+            if f is not None:f.close();f=None
+            action,status,reason='BLOCK',403,str(exc)
+            decision_source='ids_enforcement'
+            response=render_template('error.html',code=403,message=reason),403
         except LoginRequired as exc:
             if f is not None:f.close();f=None
             context['access_outcome']='login_required'
             action,status,reason='BLOCK',403,str(exc)
+            decision_source='authorization'
             response=render_template('error.html',code=403,message=reason,login_required=True),403
         except (RejectedPath, PermissionError) as exc:
             if f is not None:
                 f.close()
             action, status, reason = 'BLOCK', 403, (str(exc) if isinstance(exc,RejectedPath) else 'Không được phép truy cập tệp theo chính sách.')
+            decision_source='ips_policy'
             context['path_outcome']='rejected'
             response = render_template('error.html', code=403, message=reason), 403
         except (FileNotFoundError, NotADirectoryError):
             if f is not None:f.close()
             context['path_outcome']='missing'
             action, status, reason = 'MISS', 404, 'Không tìm thấy tệp'
+            decision_source='filesystem'
             response = render_template('error.html', code=404, message=reason), 404
         except OSError:
             if f is not None:f.close()
             action, status, reason = 'BLOCK', 403, 'Yêu cầu không thể truy cập'
+            decision_source='ips_policy'
             response = render_template('error.html', code=403, message=reason), 403
             context['path_outcome']='rejected'
         except sqlite3.Error:
@@ -254,7 +284,8 @@ def create_app(config=None):
         try:
             event_id = insert_log(app.config['DATABASE'], ip, raw, score, ml_label,
                        action, status, reason, total_ms, context=context,
-                       timing={'ids_ms':ids_ms,'ips_ms':ips_ms,'total_ms':total_ms})
+                       timing={'ids_ms':ids_ms,'ips_ms':ips_ms,'total_ms':total_ms},
+                       decision_source=decision_source)
         except (sqlite3.Error, ValueError):
             if f is not None:
                 f.close()
@@ -267,6 +298,47 @@ def create_app(config=None):
             # Supplementary processing must never withhold or alter the file response.
             pass
         return response
+
+    @app.post('/api/v1/analyze')
+    def analyze_path_api():
+        role=session.get('role')
+        if role not in {'admin','auditor','user'}:
+            return jsonify(error='authentication_required'),401
+        from .account_store import take_rate
+        subject=str(session.get('user_id') or ('legacy:'+role))
+        ip=request.remote_addr or 'unknown'
+        if not take_rate(app.config['DATABASE'],'api_analyze',subject+':'+ip,analyze_rate_limit,60):
+            return jsonify(error='rate_limited'),429,{'Retry-After':'60'}
+        payload=request.get_json(silent=True)
+        if not isinstance(payload,dict) or set(payload)!={'path'} or not isinstance(payload.get('path'),str):
+            return jsonify(error='invalid_request'),400
+        raw=payload['path']
+        started=time.perf_counter()
+        score,label=score_path(raw)
+        action,status,reason,source='ALLOW',200,'Đường dẫn hợp lệ theo chính sách phân tích.','path_policy'
+        try:
+            access=visibility(root,raw)
+            enforce(access,True)
+        except LoginRequired:
+            action,status,reason,source='BLOCK',403,'Không đủ quyền truy cập tài liệu hạn chế.','authorization'
+        except (RejectedPath,PermissionError) as exc:
+            action,status,reason,source='BLOCK',403,str(exc) if isinstance(exc,RejectedPath) else 'Vi phạm chính sách đường dẫn.','ips_policy'
+        if action=='ALLOW' and enforcement_mode=='block' and score is not None and score>=block_threshold:
+            action,status,reason,source='BLOCK',403,'Bị chặn bởi chế độ thực thi IDS đã cấu hình.','ids_enforcement'
+        from .ai_explanations import safe_features
+        indicators=safe_features(raw,action,label=='suspicious')
+        duration=(time.perf_counter()-started)*1000
+        from .database import insert_analysis_event
+        try:
+            event_id=insert_analysis_event(app.config['DATABASE'],ip,role,request.path,raw,indicators,
+                                           score,label,action,status,reason,source,enforcement_mode,duration)
+        except (sqlite3.Error,ValueError):
+            app.logger.exception('Cannot persist API analysis event')
+            return jsonify(error='audit_unavailable'),503
+        return jsonify(event_id=event_id,label=label,score=score,action=action,reason=reason,
+                       decision_source=source,enforcement_mode=enforcement_mode,
+                       threshold=block_threshold,warning=label=='suspicious',
+                       would_block=bool(score is not None and score>=block_threshold)),status
 
     @app.route('/login', methods=['GET','POST'])
     def login():
@@ -411,9 +483,10 @@ def create_app(config=None):
             abort(400)
         logs = recent_logs(app.config['DATABASE'], **filters)
         counts = summary(app.config['DATABASE'], **filters)
-        from .database import download_statistics
+        from .database import automation_statistics,download_statistics
         return render_template('dashboard.html', logs=logs, counts=counts,
                                download_stats=download_statistics(app.config['DATABASE'],**filters),
+                               automation=automation_statistics(app.config['DATABASE']),
                                security_events=recent_security_events(app.config['DATABASE']), filters=filters,
                                ai_explanations=explanations.snapshot())
 
@@ -428,11 +501,13 @@ def create_app(config=None):
             linked_alert=db.execute('SELECT a.* FROM alerts a JOIN alert_events e ON e.alert_id=a.id WHERE e.event_id=?',(event_id,)).fetchone()
             context=db.execute('SELECT * FROM download_context WHERE event_id=?',(event_id,)).fetchone()
             timing=db.execute('SELECT * FROM processing_timings WHERE event_id=?',(event_id,)).fetchone()
+            source=db.execute('SELECT source FROM decision_sources WHERE event_id=?',(event_id,)).fetchone()
         if row is None:abort(404)
         event=dict(row)
         snapshot=explanations.snapshot(event_id)
         return render_template('event_detail.html',event=event,download_context=dict(context) if context else None,
                                processing_timing=dict(timing) if timing else None,
+                               decision_source=source['source'] if source else None,
                                linked_alert=dict(linked_alert) if linked_alert else None,ai_explanations=snapshot,
                                analysis=snapshot['rows'][0] if snapshot['rows'] else None,
                                indicators=safe_features(event['requested_path'],event['action'],event['ml_label']=='suspicious'))
@@ -526,7 +601,7 @@ def create_app(config=None):
     @app.post('/dashboard/logs/export')
     @roles_required('admin')
     def export_logs():
-        fields = ['id', 'created_at', 'client_ip', 'requested_path', 'ml_score', 'ml_label', 'action', 'http_status', 'reason', 'duration_ms']
+        fields = ['id', 'created_at', 'client_ip', 'requested_path', 'ml_score', 'ml_label', 'action', 'http_status', 'reason', 'decision_source', 'duration_ms']
         buffer = io.StringIO(newline='')
         writer = csv.writer(buffer)
         writer.writerow(fields)
@@ -599,7 +674,7 @@ def create_app(config=None):
     @app.get('/health')
     def health():
         return {'status': 'ok', 'model_loaded': predictor is not None,
-                'model_status': model_status}
+                'model_status': model_status,'ai_enforcement_mode':enforcement_mode}
 
     def evaluation_data(run=None):
         """Read only local evaluation artifacts; no model loading or training."""

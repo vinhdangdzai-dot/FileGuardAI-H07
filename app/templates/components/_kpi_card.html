@@ -1,0 +1,3 @@
+{% macro kpi_card(label,value,detail,tone='',symbol='◈') -%}
+<section class="panel stat-card soc-kpi {{tone}}"><span class="stat-accent" aria-hidden="true">{{symbol}}</span><p class="stat-label">{{label}}</p><div class="stat-value">{{value or 0}}</div><span class="stat-foot">{{detail}}</span></section>
+{%- endmacro %}

@@ -170,6 +170,29 @@ def create_app(config=None):
             predictor = None
             app.logger.exception('Cannot load advisory ML artifact')
 
+    @app.context_processor
+    def global_ai_status():
+        """Expose honest, read-only engine states to the shared application shell."""
+        snapshot=explanations.snapshot()
+        if not snapshot['configured']:
+            gemini={'code':'not_configured','label':'Not configured','tone':'muted'}
+        elif snapshot['unavailable']:
+            gemini={'code':'degraded','label':'Degraded / Offline','tone':'danger'}
+        elif not snapshot['enabled']:
+            gemini={'code':'disabled','label':'Disabled by Admin','tone':'muted'}
+        elif not snapshot['rows']:
+            gemini={'code':'configured','label':'Configured · chưa kiểm tra','tone':'warning'}
+        elif snapshot['rows'][0]['status'] in {'success','cached'}:
+            gemini={'code':'connected','label':'Connected','tone':'success'}
+        elif snapshot['rows'][0]['status'] in {'pending','waiting'}:
+            gemini={'code':'configured','label':'Configured · chưa kiểm tra','tone':'warning'}
+        else:
+            gemini={'code':'degraded','label':'Degraded / Offline','tone':'danger'}
+        gemini.update(provider=snapshot['provider'],model=snapshot['model'])
+        return {'global_ai_status':{
+            'local':{'ready':predictor is not None,'label':'Active' if predictor is not None else 'Unavailable'},
+            'gemini':gemini}}
+
     def score_path(text):
         if len(text) > 4096:
             return None, 'skipped'

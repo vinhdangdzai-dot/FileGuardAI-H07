@@ -1,0 +1,3 @@
+{% macro skeleton(lines=3,label='Đang tải dữ liệu') -%}
+<div class="soc-skeleton" role="status" aria-label="{{label}}" hidden>{% for _ in range(lines) %}<span></span>{% endfor %}</div>
+{%- endmacro %}

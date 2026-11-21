@@ -1,0 +1,13 @@
+/* SOC design tokens. Local/system font stacks keep the shell offline-first. */
+:root{
+  --soc-bg:#060b19;--soc-surface:#0f172a;--soc-raised:#14213a;--soc-border:#1e293b;
+  --soc-cyan:#06b6d4;--soc-purple:#8b5cf6;--soc-safe:#10b981;--soc-warning:#f59e0b;--soc-danger:#ef4444;
+  --soc-font-ui:Inter,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+  --soc-font-mono:"JetBrains Mono","Cascadia Code",Consolas,"Liberation Mono",monospace;
+  --bg:var(--soc-bg);--surface:var(--soc-surface);--raised:var(--soc-raised);--line:var(--soc-border);
+  --cyan:#67e8f9;--purple:#c4b5fd;--green:#6ee7b7;--yellow:#fbbf24;--red:#f87171;
+}
+:root[data-bs-theme="light"]{
+  --soc-bg:#f5f7fb;--soc-surface:#fff;--soc-raised:#eef3f8;--soc-border:#d8e0ea;
+  --bg:var(--soc-bg);--surface:var(--soc-surface);--raised:var(--soc-raised);--line:var(--soc-border);
+}

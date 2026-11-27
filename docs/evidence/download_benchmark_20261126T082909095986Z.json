@@ -1,0 +1,36 @@
+[
+  {
+    "worker_enabled": false,
+    "requests": 100,
+    "correct_downloads": 100,
+    "model_scored": 100,
+    "benign_flagged": 0,
+    "mock_calls": 0,
+    "mean_ms": 100.44831299995167,
+    "median_ms": 77.83474999996542,
+    "p95_ms": 190.93803499990827,
+    "p99_ms": 281.77648899988526,
+    "mean_ids_ms": 3.2891380000000936,
+    "mean_ips_ms": 30.371150999981182,
+    "process_cpu_seconds": 3.171875,
+    "wall_seconds": 10.045316300000195,
+    "process_peak_working_set_bytes": 166756352
+  },
+  {
+    "worker_enabled": true,
+    "requests": 100,
+    "correct_downloads": 100,
+    "model_scored": 100,
+    "benign_flagged": 0,
+    "mock_calls": 0,
+    "mean_ms": 70.86676400001124,
+    "median_ms": 62.60384999995949,
+    "p95_ms": 128.4741000005397,
+    "p99_ms": 185.96613499932573,
+    "mean_ids_ms": 2.090671999967526,
+    "mean_ips_ms": 20.547662999942986,
+    "process_cpu_seconds": 3.15625,
+    "wall_seconds": 7.087085699999989,
+    "process_peak_working_set_bytes": 233783296
+  }
+]

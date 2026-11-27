@@ -1,0 +1,357 @@
+{
+  "checks": [
+    {
+      "check": "local download",
+      "pass": true
+    },
+    {
+      "page": "public",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "overview",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "logs",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ids",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "gemini",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "documents",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "evaluation",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "training",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "settings",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "alerts",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ips",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "accounts",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "mfa",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "password",
+      "width": 1440,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "public",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "overview",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "logs",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ids",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "gemini",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "documents",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "evaluation",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "training",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "settings",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "alerts",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ips",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "accounts",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "mfa",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "password",
+      "width": 768,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "public",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "overview",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "logs",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ids",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "gemini",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "documents",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "evaluation",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "training",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "settings",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "alerts",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "ips",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "accounts",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "mfa",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "page": "password",
+      "width": 390,
+      "status": 200,
+      "overflow": false,
+      "charts": true,
+      "pass": true
+    },
+    {
+      "check": "path search",
+      "pass": false
+    },
+    {
+      "check": "mobile drawer opens",
+      "pass": true
+    },
+    {
+      "check": "Escape closes drawer",
+      "pass": true
+    }
+  ],
+  "errors": []
+}

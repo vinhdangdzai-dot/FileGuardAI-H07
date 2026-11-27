@@ -1,0 +1,152 @@
+{
+  "created_at_utc": "2026-11-21T01:58:18.581895+00:00",
+  "canonical_definition": "Unicode NFC, exactly two URL decode views, backslash->slash, casefold; no filesystem resolution",
+  "locked_test_samples": 2001,
+  "overlapping_canonical_keys": 15,
+  "excluded_test_rows": 15,
+  "remaining_test_rows": 1986,
+  "frozen_test_canonical_disjoint": false,
+  "remaining_canonical_disjoint": true,
+  "selection_uses_test_labels_or_predictions": false,
+  "models_refitted": false,
+  "sensitivity_results": {
+    "samples": 1986,
+    "label_counts": {
+      "0": 1001,
+      "1": 985
+    },
+    "models": {
+      "logistic_regression": {
+        "accuracy": 0.879154078549849,
+        "precision": 1.0,
+        "recall": 0.7563451776649747,
+        "f1": 0.861271676300578,
+        "confusion_matrix": [
+          [
+            1001,
+            0
+          ],
+          [
+            240,
+            745
+          ]
+        ]
+      },
+      "improved_logistic_regression": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "confusion_matrix": [
+          [
+            1001,
+            0
+          ],
+          [
+            0,
+            985
+          ]
+        ]
+      },
+      "regex": {
+        "accuracy": 0.879154078549849,
+        "precision": 1.0,
+        "recall": 0.7563451776649747,
+        "f1": 0.861271676300578,
+        "confusion_matrix": [
+          [
+            1001,
+            0
+          ],
+          [
+            240,
+            745
+          ]
+        ]
+      }
+    },
+    "timing": {
+      "lr_inference_only": {
+        "repeats": 7,
+        "samples_per_batch": 1986,
+        "batch_ms": [
+          0.8212,
+          0.9463,
+          0.9054,
+          0.8848,
+          0.8698,
+          1.8446,
+          0.9143
+        ],
+        "median_batch_ms": 0.9054,
+        "p95_batch_ms": 1.5751099999999993,
+        "amortized_us_per_path": 0.45589123867069486
+      },
+      "lr_end_to_end": {
+        "repeats": 7,
+        "samples_per_batch": 1986,
+        "batch_ms": [
+          71.1827,
+          67.9477,
+          78.8479,
+          87.558,
+          82.5841,
+          87.7144,
+          75.2614
+        ],
+        "median_batch_ms": 78.8479,
+        "p95_batch_ms": 87.66748,
+        "amortized_us_per_path": 39.70186304128902
+      },
+      "improved_inference_only": {
+        "repeats": 7,
+        "samples_per_batch": 1986,
+        "batch_ms": [
+          2.3678,
+          1.9191,
+          5.5439,
+          2.0992,
+          1.9258,
+          1.4737,
+          1.7888
+        ],
+        "median_batch_ms": 1.9258,
+        "p95_batch_ms": 4.5910699999999975,
+        "amortized_us_per_path": 0.9696878147029204
+      },
+      "improved_end_to_end": {
+        "repeats": 7,
+        "samples_per_batch": 1986,
+        "batch_ms": [
+          247.0811,
+          243.2835,
+          249.2461,
+          252.7856,
+          225.5726,
+          156.3216,
+          164.4639
+        ],
+        "median_batch_ms": 243.2835,
+        "p95_batch_ms": 251.72375,
+        "amortized_us_per_path": 122.49924471299094
+      },
+      "regex_end_to_end": {
+        "repeats": 7,
+        "samples_per_batch": 1986,
+        "batch_ms": [
+          4.7541,
+          4.4014,
+          3.9627,
+          3.7531,
+          4.9687,
+          3.9516,
+          3.915
+        ],
+        "median_batch_ms": 3.9627,
+        "p95_batch_ms": 4.90432,
+        "amortized_us_per_path": 1.9953172205438066
+      }
+    }
+  },
+  "interpretation": "Post-hoc sensitivity subset, not a new blind benchmark. Original locked test, models and dashboard scores are unchanged. Family-generator correlation and prior disclosure remain."
+}

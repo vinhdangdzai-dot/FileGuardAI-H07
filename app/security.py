@@ -16,6 +16,10 @@ from pathlib import Path
 class RejectedPath(ValueError):
     """The requested path violates the file repository policy."""
 
+    def __init__(self, message, *, alert_code=None):
+        super().__init__(message)
+        self.alert_code = alert_code
+
 
 _WINDOWS_RESERVED = re.compile(
     r"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$", re.IGNORECASE
@@ -35,13 +39,15 @@ def _link_or_reparse(metadata):
 def validate_relative_path(raw: str) -> tuple[str, ...]:
     """Validate a framework-decoded path exactly once; do not URL-decode again."""
     if not isinstance(raw, str) or not raw or len(raw) > 4096:
-        raise RejectedPath("Đường dẫn trống hoặc quá dài")
+        raise RejectedPath("Đường dẫn trống hoặc quá dài",
+                           alert_code="PT-007" if isinstance(raw, str) and raw else None)
     if _RESIDUAL_STRUCTURE.search(raw):
         raise RejectedPath("Đường dẫn chứa mã hóa cấu trúc URL còn sót lại")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
         raise RejectedPath("Đường dẫn chứa ký tự điều khiển")
     if "\x00" in raw or "\\" in raw or _WINDOWS_DRIVE.match(raw) or raw.startswith("/"):
-        raise RejectedPath("Đường dẫn tuyệt đối hoặc ký tự phân cách không hợp lệ")
+        raise RejectedPath("Đường dẫn tuyệt đối hoặc ký tự phân cách không hợp lệ",
+                           alert_code="PT-003" if _WINDOWS_DRIVE.match(raw) or raw.startswith("/") else "PT-006")
     if any(ch in raw for ch in ':*?"<>|'):
         raise RejectedPath("Tên tệp chứa ký tự không hợp lệ")
     parts = tuple(raw.split("/"))
@@ -51,7 +57,8 @@ def validate_relative_path(raw: str) -> tuple[str, ...]:
         or _WINDOWS_RESERVED.fullmatch(p.split('.', 1)[0].rstrip(' '))
         for p in parts
     ):
-        raise RejectedPath("Đường dẫn chứa thành phần không hợp lệ")
+        raise RejectedPath("Đường dẫn chứa thành phần không hợp lệ",
+                           alert_code="PT-001" if ".." in parts else None)
     return parts
 
 

@@ -1,0 +1,16 @@
+{% set language = display_locale() %}
+<details class="locale-picker" id="locale-picker">
+  <summary class="theme-toggle" id="display-locale" aria-controls="language-options" aria-label="{{localized_text('Ngôn ngữ hiển thị','Display language')}} · {{language|upper}}">
+    <img class="locale-flag" src="{{url_for('static',filename='flags/' ~ language ~ '.svg')}}" alt="" width="24" height="16">
+    <span>{{language|upper}}</span><span aria-hidden="true">▾</span>
+  </summary>
+  <div class="theme-menu locale-menu" id="language-options" role="group" aria-label="{{localized_text('Ngôn ngữ hiển thị','Display language')}}">
+    {% for value,name in [('vi','Tiếng Việt'),('en','English')] %}
+    <button type="button" data-locale-choice="{{value}}" {% if language == value %}aria-current="true"{% endif %}>
+      <img class="locale-flag" src="{{url_for('static',filename='flags/' ~ value ~ '.svg')}}" alt="" width="24" height="16">
+      <span lang="{{value}}">{{name}} — {{value|upper}}</span>
+      {% if language == value %}<span class="locale-check" aria-hidden="true">✓</span>{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+</details>

@@ -1,0 +1,5 @@
+<p class="table-note">{{localized_text('Ngôn ngữ phân tích','Analysis language')}}
+{% if result_locale == 'vi' %}<strong lang="vi">Tiếng Việt</strong>
+{% elif result_locale == 'en' %}<strong lang="en">English</strong>
+{% else %}<strong>{{localized_text('Chưa ghi nhận','Unrecorded')}}</strong>{% endif %}
+</p>

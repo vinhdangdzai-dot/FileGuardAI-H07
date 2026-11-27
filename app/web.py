@@ -22,8 +22,9 @@ from .database import (init_db, insert_log, recent_logs, summary, insert_securit
                        recent_security_events, failed_login_count)
 from .auth import configure_auth, roles_required
 from .log_filters import normalize_filters
+from .vietnam_time import filter_bounds, vietnam_format
 from .evaluation_results import validate_evaluation
-from .ml_features import extract_features
+from .ml_features import FEATURE_NAMES,extract_features
 from .training_view import read_dataset, dataset_stats, dataset_page, inspect_models, evaluation_history
 from .security import RejectedPath, list_allowed_files, open_authorized
 from .documents import catalog, visibility, enforce, LoginRequired
@@ -36,7 +37,16 @@ class AIEnforcementBlock(PermissionError):
 
 
 def create_app(config=None):
+    from .alert_messages import (alert_label, alert_message, analysis_status,
+                                 event_alert_codes, http_message, localized_text)
+    from .i18n import browser_messages, display_locale, translate
+
     app = Flask(__name__)
+    app.jinja_env.globals.update(tr=translate, display_locale=display_locale, browser_messages=browser_messages,
+                                 alert_label=alert_label, alert_message=alert_message,
+                                 analysis_status=analysis_status, event_alert_codes=event_alert_codes,
+                                 http_message=http_message, localized_text=localized_text,
+                                 vietnam_format=vietnam_format)
     # Opt in only behind one trusted, header-overwriting reverse proxy.
     # ProxyFix counts hops; it does not authenticate the connecting peer.
     if os.environ.get('TRUST_PROXY') == '1':
@@ -175,22 +185,23 @@ def create_app(config=None):
         """Expose honest, read-only engine states to the shared application shell."""
         snapshot=explanations.snapshot()
         if not snapshot['configured']:
-            gemini={'code':'not_configured','label':'Not configured','tone':'muted'}
+            gemini={'code':'not_configured','label':localized_text('Chưa cấu hình','Not configured'),'tone':'muted'}
         elif snapshot['unavailable']:
-            gemini={'code':'degraded','label':'Degraded / Offline','tone':'danger'}
+            gemini={'code':'degraded','label':localized_text('Không khả dụng','Unavailable'),'tone':'danger'}
         elif not snapshot['enabled']:
-            gemini={'code':'disabled','label':'Disabled by Admin','tone':'muted'}
+            gemini={'code':'disabled','label':localized_text('Đã tắt','Disabled'),'tone':'muted'}
         elif not snapshot['rows']:
-            gemini={'code':'configured','label':'Configured · chưa kiểm tra','tone':'warning'}
+            gemini={'code':'configured','label':localized_text('Đã cấu hình · chưa kiểm tra','Configured · unverified'),'tone':'warning'}
         elif snapshot['rows'][0]['status'] in {'success','cached'}:
-            gemini={'code':'connected','label':'Connected','tone':'success'}
+            gemini={'code':'connected','label':localized_text('Đã kết nối','Connected'),'tone':'success'}
         elif snapshot['rows'][0]['status'] in {'pending','waiting'}:
-            gemini={'code':'configured','label':'Configured · chưa kiểm tra','tone':'warning'}
+            gemini={'code':'configured','label':localized_text('Đã cấu hình · chưa kiểm tra','Configured · unverified'),'tone':'warning'}
         else:
-            gemini={'code':'degraded','label':'Degraded / Offline','tone':'danger'}
+            gemini={'code':'degraded','label':localized_text('Không khả dụng','Unavailable'),'tone':'danger'}
         gemini.update(provider=snapshot['provider'],model=snapshot['model'])
         return {'global_ai_status':{
-            'local':{'ready':predictor is not None,'label':'Active' if predictor is not None else 'Unavailable'},
+            'local':{'ready':predictor is not None,'label':localized_text('Sẵn sàng','Ready') if predictor is not None else alert_label('unavailable'),
+                     'alert_code':{'ready':'AI-003','error':'AI-004'}.get(model_status)},
             'gemini':gemini}}
 
     def score_path(text):
@@ -222,6 +233,14 @@ def create_app(config=None):
         )
         return response
 
+    def public_http_error(error):
+        response = error.get_response()
+        response.set_data(render_template('error.html', code=error.code))
+        return response
+
+    for code in (400, 401, 403, 404, 429, 500, 503):
+        app.register_error_handler(code, public_http_error)
+
     @app.errorhandler(sqlite3.Error)
     def storage_error(error):
         app.logger.error('SQLite operation unavailable', exc_info=True)
@@ -248,6 +267,7 @@ def create_app(config=None):
         f = None
         context={'path_outcome':'rejected','visibility':'unknown','access_outcome':'not_applicable'}
         decision_source='ips_policy'
+        policy_code = None
         authenticated=session.get('role') in {'admin','auditor','user'}
         try:
             if len(request.args.getlist('path')) != 1:
@@ -273,31 +293,27 @@ def create_app(config=None):
             if f is not None:f.close();f=None
             action,status,reason='BLOCK',403,str(exc)
             decision_source='ids_enforcement'
-            response=render_template('error.html',code=403,message=reason),403
         except LoginRequired as exc:
             if f is not None:f.close();f=None
             context['access_outcome']='login_required'
             action,status,reason='BLOCK',403,str(exc)
             decision_source='authorization'
-            response=render_template('error.html',code=403,message=reason,login_required=True),403
         except (RejectedPath, PermissionError) as exc:
             if f is not None:
                 f.close()
             action, status, reason = 'BLOCK', 403, (str(exc) if isinstance(exc,RejectedPath) else 'Không được phép truy cập tệp theo chính sách.')
             decision_source='ips_policy'
             context['path_outcome']='rejected'
-            response = render_template('error.html', code=403, message=reason), 403
+            policy_code = getattr(exc, 'alert_code', None)
         except (FileNotFoundError, NotADirectoryError):
             if f is not None:f.close()
             context['path_outcome']='missing'
             action, status, reason = 'MISS', 404, 'Không tìm thấy tệp'
             decision_source='filesystem'
-            response = render_template('error.html', code=404, message=reason), 404
         except OSError:
             if f is not None:f.close()
             action, status, reason = 'BLOCK', 403, 'Yêu cầu không thể truy cập'
             decision_source='ips_policy'
-            response = render_template('error.html', code=403, message=reason), 403
             context['path_outcome']='rejected'
         except sqlite3.Error:
             if f is not None:f.close()
@@ -308,7 +324,7 @@ def create_app(config=None):
             event_id = insert_log(app.config['DATABASE'], ip, raw, score, ml_label,
                        action, status, reason, total_ms, context=context,
                        timing={'ids_ms':ids_ms,'ips_ms':ips_ms,'total_ms':total_ms},
-                       decision_source=decision_source)
+                       decision_source=decision_source, policy_code=policy_code)
         except (sqlite3.Error, ValueError):
             if f is not None:
                 f.close()
@@ -316,10 +332,14 @@ def create_app(config=None):
             return render_template('error.html', code=503, message='Không thể ghi nhật ký. Vui lòng thử lại sau.'), 503
         try:
             if context['access_outcome']!='login_required':
-                explanations.submit(event_id,raw,action,ml_label=='suspicious')
+                explanations.submit(event_id,raw,action,ml_label=='suspicious',display_locale())
         except Exception:
             # Supplementary processing must never withhold or alter the file response.
             pass
+        if action != 'ALLOW':
+            return render_template('error.html', code=status, event_id=event_id,
+                                   login_required=decision_source == 'authorization',
+                                   download_denied=action == 'BLOCK'), status
         return response
 
     @app.post('/api/v1/analyze')
@@ -496,22 +516,113 @@ def create_app(config=None):
             session.clear()
         return redirect(url_for('index'))
 
+    def dashboard_filters(values):
+        start, end = filter_bounds(values.get('time_preset'), values.get('start'), values.get('end'))
+        return normalize_filters(action=values.get('action'), ml_label=values.get('ml_label'),
+                                 http_status=values.get('http_status'), start=start, end=end)
+
     @app.get('/admin',endpoint='admin_entry')
     @app.get('/dashboard')
     @admin_required
     def dashboard():
         try:
-            filters = normalize_filters(**{key: request.args.get(key) for key in ('action', 'ml_label', 'http_status', 'start', 'end')})
+            filters = dashboard_filters(request.args)
         except ValueError:
             abort(400)
         logs = recent_logs(app.config['DATABASE'], **filters)
         counts = summary(app.config['DATABASE'], **filters)
+        score_bins = [0] * 5
+        block_sources = {}
+        for event in logs:
+            score = event['ml_score']
+            if score is not None and 0 <= score <= 1:
+                score_bins[min(4, int(score * 5))] += 1
+            if event['action'] == 'BLOCK':
+                source = event['decision_source'] or 'legacy'
+                block_sources[source] = block_sources.get(source, 0) + 1
         from .database import automation_statistics,download_statistics
         return render_template('dashboard.html', logs=logs, counts=counts,
                                download_stats=download_statistics(app.config['DATABASE'],**filters),
                                automation=automation_statistics(app.config['DATABASE']),
+                               score_bins=dict(zip(('[0, 0.2)', '[0.2, 0.4)', '[0.4, 0.6)', '[0.6, 0.8)', '[0.8, 1]'), score_bins)),
+                               block_sources=block_sources,
                                security_events=recent_security_events(app.config['DATABASE']), filters=filters,
                                ai_explanations=explanations.snapshot())
+
+    @app.get('/dashboard/overview-metrics')
+    @admin_required
+    def overview_metrics():
+        from .database import download_statistics
+        try:
+            filters = dashboard_filters(request.args)
+        except ValueError:
+            abort(400)
+        db = app.config['DATABASE']
+        return render_template('components/_download_overview.html', counts=summary(db, **filters),
+                               download_stats=download_statistics(db, **filters)), 200, {'Cache-Control':'no-store'}
+
+    def page_number(name='page'):
+        try:value=int(request.args.get(name,'1'))
+        except (TypeError,ValueError):abort(400)
+        if not 1<=value<=1000000:abort(400)
+        return value
+
+    @app.get('/dashboard/threat-logs')
+    @admin_required
+    def threat_logs():
+        from .database import DECISION_SOURCES,paginated_logs
+        from types import SimpleNamespace
+        try:
+            per_page=int(request.args.get('per_page','50'))
+            data=SimpleNamespace(**paginated_logs(app.config['DATABASE'],page=page_number(),per_page=per_page,
+                query=request.args.get('q','').strip(),action=request.args.get('action',''),
+                ml_label=request.args.get('ml_label',''),source=request.args.get('source','')))
+        except (TypeError,ValueError):abort(400)
+        return render_template('threat_logs.html',logs=data,sources=sorted(DECISION_SOURCES))
+
+    @app.get('/dashboard/ai-detection')
+    @admin_required
+    def ai_detection():
+        from .database import DECISION_SOURCES,paginated_logs
+        from types import SimpleNamespace
+        try:
+            label=request.args.get('risk','')
+            if label not in {'','benign','suspicious','unavailable','error','skipped'}:raise ValueError
+            data=SimpleNamespace(**paginated_logs(app.config['DATABASE'],page=page_number(),per_page=25,
+                action=request.args.get('action',''),ml_label=label,source=request.args.get('source','')))
+        except ValueError:abort(400)
+        for event in data.items:
+            event['features']=[{'name':name,'value':value} for name,value in zip(FEATURE_NAMES,extract_features(event['requested_path']))]
+        return render_template('ai_detection.html',events=data,sources=sorted(DECISION_SOURCES))
+
+    @app.get('/dashboard/gemini-intelligence')
+    @admin_required
+    def gemini_intelligence():
+        from types import SimpleNamespace
+        try:data=SimpleNamespace(**explanations.intelligence(page_number(),25))
+        except ValueError:abort(400)
+        return render_template('gemini_intelligence.html',intelligence=data,
+                               ai_explanations=explanations.snapshot())
+
+    @app.get('/admin/settings')
+    @admin_required
+    def admin_settings():
+        from contextlib import closing
+        from .database import connect
+        database_ok=False
+        try:
+            with closing(connect(app.config['DATABASE'])) as db:
+                database_ok=db.execute('PRAGMA quick_check').fetchone()[0]=='ok'
+        except sqlite3.Error:pass
+        provider=explanations.provider
+        gemini_limits={
+            'timeout':getattr(provider,'timeout',None),
+            'max_tokens':getattr(provider,'max_tokens',None),
+            'hourly_limit':explanations.limit,
+        }
+        return render_template('settings.html',database_ok=database_ok,model_status=model_status,
+                               enforcement_mode=enforcement_mode,ai_explanations=explanations.snapshot(),
+                               gemini_limits=gemini_limits)
 
     @app.get('/dashboard/events/<int:event_id>')
     @admin_required
@@ -525,10 +636,13 @@ def create_app(config=None):
             context=db.execute('SELECT * FROM download_context WHERE event_id=?',(event_id,)).fetchone()
             timing=db.execute('SELECT * FROM processing_timings WHERE event_id=?',(event_id,)).fetchone()
             source=db.execute('SELECT source FROM decision_sources WHERE event_id=?',(event_id,)).fetchone()
+            codes = [entry['code'] for entry in db.execute(
+                'SELECT code FROM event_alert_codes WHERE event_id=? ORDER BY position', (event_id,))]
         if row is None:abort(404)
         event=dict(row)
+        codes = codes or event_alert_codes(event, source['source'] if source else None)
         snapshot=explanations.snapshot(event_id)
-        return render_template('event_detail.html',event=event,download_context=dict(context) if context else None,
+        return render_template('event_detail.html',event=event,alert_codes=codes,download_context=dict(context) if context else None,
                                processing_timing=dict(timing) if timing else None,
                                decision_source=source['source'] if source else None,
                                linked_alert=dict(linked_alert) if linked_alert else None,ai_explanations=snapshot,
@@ -538,7 +652,11 @@ def create_app(config=None):
     @app.get('/admin/documents')
     @admin_required
     def admin_documents():
-        return render_template('documents.html',documents=catalog(root,authenticated=True))
+        from .database import document_statistics
+        documents=catalog(root,authenticated=True)
+        stats=document_statistics(app.config['DATABASE'],[row['path'] for row in documents])
+        for row in documents:row['statistics']=stats.get(row['path'],{'requests':0,'downloads':0,'blocked':0,'last_seen':None})
+        return render_template('documents.html',documents=documents)
 
     @app.get('/admin/ips')
     @admin_required
@@ -546,6 +664,30 @@ def create_app(config=None):
         from .database import ips_statistics
         return render_template('ips.html', ips=ips_statistics(app.config['DATABASE']),
                                model_status=model_status)
+
+    def decorate_alerts(db, rows):
+        if not rows:
+            return
+        ids = [row['last_event_id'] for row in rows]
+        placeholders = ','.join('?' for _ in ids)
+        from .database import attach_alert_codes
+        events = [dict(event) for event in db.execute(
+            'SELECT l.*, s.source AS decision_source FROM access_logs l '
+            'LEFT JOIN decision_sources s ON s.event_id=l.id WHERE l.id IN (' + placeholders + ')', ids)]
+        attach_alert_codes(db, events)
+        by_id = {event['id']: event for event in events}
+        for row in rows:
+            event = by_id.get(row['last_event_id'])
+            if event is None:
+                continue
+            signals = event['alert_codes']
+            primary = next((code for code in signals if not code.startswith('AI-')), None)
+            if row['rule'] == 'ml_suspicious':
+                primary = 'AI-001'
+            if primary:
+                row['message'] = alert_message(primary)
+            row['action'] = event['action']
+            row['source'] = event['decision_source']
 
     @app.get('/dashboard/alerts')
     @admin_required
@@ -558,6 +700,7 @@ def create_app(config=None):
             page=int(request.args.get('page','1'))
             with closing(connect(app.config['DATABASE'])) as db:
                 rows,total=listing(db,state,priority,page)
+                decorate_alerts(db, rows)
                 enabled=settings(db)
         except ValueError:abort(400)
         return render_template('alerts.html',alerts=rows,total=total,page=page,state=state,
@@ -605,6 +748,7 @@ def create_app(config=None):
             latest=db.execute('SELECT COALESCE(MAX(id),0) FROM alerts').fetchone()[0]
             new=db.execute("SELECT COUNT(*) FROM alerts WHERE state='new'").fetchone()[0]
             items=[dict(r) for r in db.execute('SELECT id,last_event_id,priority,rule,occurrences FROM alerts WHERE id>? ORDER BY id LIMIT 20',(cursor,))] if cursor is not None and enabled else []
+            decorate_alerts(db, items)
         return {'enabled':enabled,'new_count':new,'items':items,
                 'cursor':items[-1]['id'] if items else latest}
 
@@ -629,7 +773,7 @@ def create_app(config=None):
         writer = csv.writer(buffer)
         writer.writerow(fields)
         try:
-            filters = normalize_filters(**{key: request.form.get(key) for key in ('action', 'ml_label', 'http_status', 'start', 'end')})
+            filters = dashboard_filters(request.form)
         except ValueError:
             abort(400)
         for row in recent_logs(app.config['DATABASE'], 500, **filters):

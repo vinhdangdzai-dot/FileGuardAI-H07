@@ -1,16 +1,20 @@
-<aside class="sidebar" id="sidebar" aria-label="Điều hướng quản trị">
-  <a class="brand sidebar-brand" href="{{url_for('dashboard')}}" aria-label="CANH GÁC SỐ · Overview">{% include '_brand.html' %}</a>
-  <span class="nav-section">SOC WORKSPACE</span>
+<aside class="sidebar" id="sidebar" aria-label="{{tr('Điều hướng quản trị')}}">
+  <a class="brand sidebar-brand" href="{{url_for('dashboard')}}" aria-label="CANH GÁC SỐ · {{tr('Tổng quan')}}">{% include '_brand.html' %}</a>
+  <span class="nav-section">{{localized_text('KHÔNG GIAN SOC','SOC WORKSPACE')}}</span>
   <nav class="side-nav">
-  {% for endpoint,label,icon,fragment in [
-    ('dashboard','Overview','◈','#overview'),('dashboard','Threat Logs','≡','#security-logs'),
-    ('alert_manager','Security Alerts','!',''),('application_ips','Application IPS','⊣',''),
-    ('dashboard','AI Detection','◎','#ai-detection'),('dashboard','Gemini Intelligence','✦','#gemini-intelligence'),
-    ('ai_evaluation','Model Analytics','▷',''),('admin_documents','File Security','▤',''),
-    ('accounts.manage','Accounts','@',''),('mfa.settings','Settings','◇','')] %}
-    <a href="{{url_for(endpoint)}}{{fragment}}" aria-label="{{label}}" title="{{label}}" class="side-link {{'active' if request.endpoint==endpoint and (not fragment or fragment=='#overview') else ''}}" {% if request.endpoint==endpoint and (not fragment or fragment=='#overview') %}aria-current="page"{% endif %}><span class="nav-symbol" aria-hidden="true">{{icon}}</span><span class="nav-label">{{label}}</span></a>
+  {% for group,items in [
+    ('Giám sát',[('dashboard','Tổng quan','◈','#overview'),('alert_manager','Cảnh báo','!',''),('application_ips','Ngăn chặn Path Traversal','⊣','')]),
+    ('Phân tích',[('ai_detection','Phát hiện bằng AI','◎',''),('gemini_intelligence','Phân tích Gemini','✦',''),('threat_logs','Nhật ký bảo mật','≡','')]),
+    ('Dữ liệu và mô hình',[('admin_documents','Bảo mật tệp','▤',''),('ai_training','Bộ dữ liệu CSV','▦',''),('ai_evaluation','Mô hình và đánh giá','▷','')]),
+    ('Hệ thống',[('accounts.manage','Tài khoản','@',''),('admin_settings','Cài đặt','◇','')])] %}
+  <span class="nav-section">{{tr(group)}}</span>
+  {% for endpoint,name,icon,fragment in items %}
+    {% set label=tr(name) %}
+    {% set active = request.endpoint==endpoint or (endpoint=='dashboard' and request.endpoint=='admin_entry') or (endpoint=='threat_logs' and request.endpoint=='event_detail') %}
+    <a href="{{url_for(endpoint)}}{{fragment}}" aria-label="{{label}}" title="{{label}}" class="side-link {{'active' if active else ''}}" {% if active %}aria-current="page"{% endif %}><span class="nav-symbol" aria-hidden="true">{{icon}}</span><span class="nav-label">{{label}}</span></a>
+  {% endfor %}
   {% endfor %}
   </nav>
-  <div class="sidebar-bottom"><a class="side-link" href="{{url_for('index')}}" aria-label="Kho tệp công khai" title="Kho tệp công khai"><span class="nav-symbol" aria-hidden="true">↗</span><span class="nav-label">Kho tệp công khai</span></a><div class="boundary-note"><span class="status-dot"></span><span class="nav-label">Policy độc lập · fail closed</span></div></div>
+  <div class="sidebar-bottom"><a class="side-link" href="{{url_for('index')}}" aria-label="{{tr('Kho tệp công khai')}}" title="{{tr('Kho tệp công khai')}}"><span class="nav-symbol" aria-hidden="true">↗</span><span class="nav-label">{{tr('Kho tệp công khai')}}</span></a><div class="boundary-note"><span class="status-dot"></span><span class="nav-label">{{tr('Policy độc lập · fail closed')}}</span></div></div>
 </aside>
-<button class="sidebar-backdrop" tabindex="-1" aria-label="Đóng điều hướng"></button>
+<button class="sidebar-backdrop" tabindex="-1" aria-label="{{tr('Đóng điều hướng')}}"></button>

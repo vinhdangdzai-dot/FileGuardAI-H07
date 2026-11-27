@@ -1,5 +1,5 @@
 {% from 'components/_status_badge.html' import status_badge %}
-<div class="soc-engine-status" aria-label="Trạng thái công cụ phân tích">
-  <div><span class="soc-engine-label">Local AI</span>{{status_badge(global_ai_status.local.label,'success' if global_ai_status.local.ready else 'danger')}}</div>
-  <div title="{{global_ai_status.gemini.provider}} · {{global_ai_status.gemini.model or 'chưa cấu hình model'}}"><span class="soc-engine-label">Gemini API</span>{{status_badge(global_ai_status.gemini.label,global_ai_status.gemini.tone)}}</div>
+<div class="soc-engine-status" aria-label="{{localized_text('Trạng thái công cụ phân tích','Analysis engine status')}}">
+  <div><span class="soc-engine-label">{{localized_text('AI cục bộ','Local AI')}}</span>{{status_badge(global_ai_status.local.label,'success' if global_ai_status.local.ready else 'danger')}}</div>
+  <div title="{{global_ai_status.gemini.provider}} · {{global_ai_status.gemini.model or localized_text('chưa cấu hình mô hình','model not configured')}}"><span class="soc-engine-label">Gemini API</span>{{status_badge(global_ai_status.gemini.label,global_ai_status.gemini.tone)}}</div>
 </div>

@@ -33,26 +33,26 @@ def dashboard(client):
 
 def test_soc_shell_uses_local_assets_and_real_disabled_state(soc):
     _,client=soc;html=dashboard(client)
-    assert 'SOC WORKSPACE' in html and 'SECURITY OPERATIONS CENTER' in html
-    assert 'Local AI' in html and 'Unavailable' in html
-    assert 'Gemini API' in html and 'Disabled by Admin' in html
+    assert 'KHÔNG GIAN SOC' in html and 'TRUNG TÂM VẬN HÀNH BẢO MẬT' in html
+    assert 'AI cục bộ' in html and 'Không khả dụng' in html
+    assert 'Gemini API' in html and 'Đã tắt' in html
     for asset in ('/static/css/tokens.css','/static/css/soc-shell.css','/static/js/soc-shell.js'):
         assert asset in html and client.get(asset).status_code==200
 
 
 def test_gemini_header_state_machine_uses_latest_sidecar_result(soc):
     app,client=soc;service=app.extensions['ai_explanations'];service.set_enabled(True)
-    assert 'Configured · chưa kiểm tra' in dashboard(client)
+    assert 'Đã cấu hình · chưa kiểm tra' in dashboard(client)
     with service._connect() as db:
         db.execute("INSERT INTO cache VALUES('one',1,'success','{}')")
         db.execute("INSERT INTO analyses VALUES(1,1,'one','success','{}')")
         db.execute("INSERT INTO provenance VALUES(1,'gemini-native','fixture-model')")
-    assert 'Connected' in dashboard(client)
+    assert 'Đã kết nối' in dashboard(client)
     with service._connect() as db:
         db.execute("INSERT INTO cache VALUES('two',2,'timeout',NULL)")
         db.execute("INSERT INTO analyses VALUES(2,2,'two','timeout',NULL)")
         db.execute("INSERT INTO provenance VALUES(2,'gemini-native','fixture-model')")
-    assert 'Degraded / Offline' in dashboard(client)
+    assert 'Không khả dụng' in dashboard(client)
 
 
 def test_public_shell_does_not_expose_management_status(soc):
@@ -67,5 +67,7 @@ def test_not_configured_state_is_explicit(tmp_path):
     app=create_app({'TESTING':True,'FILES_ROOT':root,'DATABASE':tmp_path/'events.sqlite3',
                     'MODEL_PATH':tmp_path/'missing.joblib','ADMIN_PASSWORD':'soc-prototype-secret'})
     client=app.test_client();login(client,password='soc-prototype-secret')
+    assert 'Chưa cấu hình' in dashboard(client)
+    client.set_cookie('cgs_locale', 'en')
     assert 'Not configured' in dashboard(client)
     app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()

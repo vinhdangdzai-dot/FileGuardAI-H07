@@ -1,6 +1,8 @@
 <!doctype html>
-<html lang="vi" data-bs-theme="dark"><head>
+<html lang="{{display_locale()}}" data-bs-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<script id="display-messages" type="application/json">{{browser_messages()|tojson}}</script>
+<script src="{{url_for('static',filename='js/locale.js')}}"></script>
 <script src="{{url_for('static',filename='theme.js')}}"></script>
 <script src="{{url_for('static',filename='text-size.js')}}"></script>
 <link rel="icon" href="{{url_for('static',filename='favicon.svg')}}" type="image/svg+xml">
@@ -10,16 +12,18 @@
 <link href="{{url_for('static',filename='css/tokens.css')}}" rel="stylesheet">
 <link href="{{url_for('static',filename='css/soc-shell.css')}}" rel="stylesheet">
 <script defer src="{{url_for('static',filename='ui.js')}}"></script>
+<script defer src="{{url_for('static',filename='js/vietnam-time.js')}}"></script>
 <script defer src="{{url_for('static',filename='js/soc-shell.js')}}"></script></head>
-{% set management = request.endpoint in ['dashboard','admin_entry','application_ips','admin_documents','ai_evaluation','ai_training','change_password','event_detail','alert_manager','accounts.profile','accounts.manage','mfa.settings'] and session.get('role')=='admin' %}
+{% set management = request.endpoint in ['dashboard','admin_entry','threat_logs','ai_detection','gemini_intelligence','admin_settings','application_ips','admin_documents','ai_evaluation','ai_training','change_password','event_detail','alert_manager','accounts.profile','accounts.manage','mfa.settings'] and session.get('role')=='admin' %}
 <body class="{{'management-shell' if management else 'public-shell'}} {{'login-page' if request.endpoint=='login' else ''}}">
-<a class="skip-link" href="#main-content">Đến nội dung chính</a>
+<a class="skip-link" href="#main-content">{{tr('Đến nội dung chính')}}</a>
 {% if management %}{% include 'layouts/_sidebar.html' %}{% endif %}
 <div class="app-frame">{% include 'layouts/_topbar.html' %}
 <main id="main-content" class="main-content" tabindex="-1">
-{% with messages=get_flashed_messages(with_categories=true) %}{% for category,msg in messages %}<div class="alert {{'notice notice-cyan' if category=='success' else 'alert-danger'}} {{'login-feedback' if request.endpoint=='login' else ''}}" role="{{'status' if category=='success' else 'alert'}}" data-toast-source="{{category}}">{% if request.endpoint=='login' and category!='success' %}<strong>Đăng nhập không thành công</strong><p class="mb-0">{{msg}}</p>{% else %}{{msg}}{% endif %}</div>{% endfor %}{% endwith %}
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,msg in messages %}<div class="alert {{'notice notice-cyan' if category=='success' else 'alert-danger'}} {{'login-feedback' if request.endpoint=='login' else ''}}" role="{{'status' if category=='success' else 'alert'}}" data-toast-source="{{category}}">{% if request.endpoint=='login' and category!='success' %}<strong>{{tr('Đăng nhập không thành công')}}</strong><p class="mb-0">{{tr(msg)}}</p>{% else %}{{tr(msg)}}{% endif %}</div>{% endfor %}{% endwith %}
 {% include 'components/_toast_center.html' %}
-{% if management %}<noscript><nav class="notice mb-4" aria-label="Điều hướng khi JavaScript tắt"><a href="{{url_for('dashboard')}}">Overview / Threat Logs</a> · <a href="{{url_for('ai_evaluation')}}">Model Analytics</a> · <a href="{{url_for('ai_training')}}">AI Training</a></nav></noscript>{% endif %}
+<div id="page-loading" class="soc-page-loading" role="status" aria-label="{{tr('Đang tải dữ liệu')}}" hidden><span></span><span></span><span></span></div>
+{% if management %}<noscript><nav class="notice mb-4" aria-label="Điều hướng khi JavaScript tắt"><a href="{{url_for('dashboard')}}">{{localized_text('Tổng quan / Nhật ký bảo mật','Overview / Threat Logs')}}</a> · <a href="{{url_for('ai_evaluation')}}">{{localized_text('Đánh giá mô hình','Model Analytics')}}</a> · <a href="{{url_for('ai_training')}}">{{localized_text('Huấn luyện AI','AI Training')}}</a></nav></noscript>{% endif %}
 {% block content %}{% endblock %}</main>
 {% include 'layouts/_footer.html' %}</div>
 {% block scripts %}{% endblock %}</body></html>

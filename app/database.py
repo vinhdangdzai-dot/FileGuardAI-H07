@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from .log_filters import LABELS, where_clause
 from .alerts import DDL as ALERT_DDL, record as record_alert
+from .alert_messages import event_alert_codes
 
 DDL = '''
 CREATE TABLE IF NOT EXISTS access_logs (
@@ -35,6 +36,12 @@ CREATE TABLE IF NOT EXISTS processing_timings (
  total_ms REAL NOT NULL CHECK(total_ms >= 0));
 CREATE TRIGGER IF NOT EXISTS processing_timings_no_update BEFORE UPDATE ON processing_timings
 BEGIN SELECT RAISE(ABORT, 'processing_timings is append-only'); END;
+CREATE TABLE IF NOT EXISTS event_alert_codes (
+    event_id INTEGER NOT NULL REFERENCES access_logs(id),
+    position INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    PRIMARY KEY (event_id, position)
+);
 CREATE TABLE IF NOT EXISTS decision_sources (
  event_id INTEGER PRIMARY KEY REFERENCES access_logs(id),
  source TEXT NOT NULL CHECK(source IN ('path_policy','ips_policy','authorization','filesystem','ids_enforcement')));
@@ -114,7 +121,7 @@ def _finite_number(value):
 
 
 def insert_log(db_path, ip, path, score, ml_label, action, status, reason, duration_ms, *, context=None, timing=None,
-               decision_source=None):
+               decision_source=None, policy_code=None):
     if not all(isinstance(x, str) for x in (ip, path, ml_label, action, reason)) or not ip or not reason:
         raise ValueError('Invalid log text fields')
     if ml_label not in LABELS or {'ALLOW': 200, 'BLOCK': 403, 'MISS': 404}.get(action) != status or type(status) is not int:
@@ -159,6 +166,10 @@ def insert_log(db_path, ip, path, score, ml_label, action, status, reason, durat
                         (event_id,timing['ids_ms'],timing['ips_ms'],timing['total_ms']))
         if decision_source is not None:
             con.execute('INSERT INTO decision_sources VALUES(?,?)',(event_id,decision_source))
+        codes = event_alert_codes({'action': action, 'ml_label': ml_label, 'reason': reason},
+                                  decision_source, policy_code)
+        con.executemany('INSERT INTO event_alert_codes VALUES (?,?,?)',
+                        [(event_id, index, code) for index, code in enumerate(codes)])
         # Same transaction: an alert is durable before any Gemini work is queued.
         record_alert(con,event_id,ip,path,action,ml_label,
                      path_blocked=None if context is None else context['path_outcome']=='rejected')
@@ -191,24 +202,27 @@ def insert_analysis_event(db_path, ip, role, endpoint, path, indicators, score, 
 
 def automation_statistics(db_path):
     with closing(connect(db_path)) as db:
-        downloads=db.execute('SELECT COUNT(*) FROM access_logs').fetchone()[0]
+        downloads=db.execute('SELECT COUNT(*) AS total, COUNT(ml_score) AS scored FROM access_logs').fetchone()
         api=dict(db.execute('''SELECT COUNT(*) AS api_total,
+            COUNT(ml_score) AS api_scored,
             COALESCE(SUM(action='BLOCK'),0) AS api_blocked,
             COALESCE(SUM(ml_label='suspicious'),0) AS api_suspicious,
             COALESCE(SUM(decision_source='ids_enforcement'),0) AS ai_blocks,
             COALESCE(SUM(decision_source='ips_policy'),0) AS policy_blocks
             FROM analysis_events''').fetchone())
-        recent=[dict(row) for row in db.execute('SELECT * FROM analysis_events ORDER BY id DESC LIMIT 50')]
-    return {'total_analyzed':downloads+api['api_total'],'download_total':downloads,**api,'recent':recent}
+        recent=[dict(row) for row in db.execute('SELECT * FROM analysis_events ORDER BY julianday(created_at) DESC,id DESC LIMIT 50')]
+    return {'total_analyzed':downloads['scored']+api['api_scored'],'download_total':downloads['total'],**api,'recent':recent}
 
 
 def download_statistics(db_path, **filters):
     where,params=where_clause(**filters)
     with closing(connect(db_path)) as db:
         row=db.execute('''SELECT
-            COALESCE(SUM(CASE WHEN action='BLOCK' AND COALESCE(c.access_outcome,'')!='login_required' THEN 1 ELSE 0 END),0) AS path_blocks,
+            COALESCE(SUM(action='BLOCK' AND s.source='ips_policy'),0) AS path_blocks,
+            AVG(duration_ms) AS mean_duration_ms,
             COALESCE(SUM(CASE WHEN c.access_outcome='login_required' THEN 1 ELSE 0 END),0) AS login_required
-            FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id'''+where,params).fetchone()
+            FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id
+            LEFT JOIN decision_sources s ON s.event_id=l.id'''+where,params).fetchone()
         return dict(row)
 
 
@@ -218,13 +232,15 @@ def ips_statistics(db_path):
         totals = dict(db.execute('''SELECT COUNT(*) AS total,
             COALESCE(SUM(action='ALLOW'),0) AS allowed,
             COALESCE(SUM(action='MISS'),0) AS missing,
-            COALESCE(SUM(action='BLOCK' AND COALESCE(c.access_outcome,'')!='login_required'),0) AS blocked,
+            COALESCE(SUM(action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))),0) AS blocked,
             COALESCE(SUM(c.access_outcome='login_required'),0) AS login_required,
             COALESCE(SUM(ml_label='suspicious'),0) AS ids_suspicious
-            FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id''').fetchone())
+            FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id
+            LEFT JOIN decision_sources s ON s.event_id=l.id''').fetchone())
         reasons = [dict(row) for row in db.execute('''SELECT reason,COUNT(*) AS count
             FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id
-            WHERE action='BLOCK' AND COALESCE(c.access_outcome,'')!='login_required'
+            LEFT JOIN decision_sources s ON s.event_id=l.id
+            WHERE action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))
             GROUP BY reason ORDER BY count DESC,reason LIMIT 20''')]
         timings = dict(db.execute('''SELECT COUNT(*) AS samples,
             COALESCE(AVG(ids_ms),0) AS ids_avg_ms,
@@ -234,25 +250,44 @@ def ips_statistics(db_path):
         logs = [dict(row) for row in db.execute('''SELECT l.*,c.path_outcome,c.visibility,c.access_outcome,
             t.ids_ms,t.ips_ms,t.total_ms FROM access_logs l
             LEFT JOIN download_context c ON c.event_id=l.id
+            LEFT JOIN decision_sources s ON s.event_id=l.id
             LEFT JOIN processing_timings t ON t.event_id=l.id
-            WHERE l.action='BLOCK' AND COALESCE(c.access_outcome,'')!='login_required'
-            ORDER BY l.id DESC LIMIT 100''')]
-        trend = [dict(row) for row in db.execute('''SELECT substr(created_at,1,16) AS minute,
+            WHERE l.action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))
+            ORDER BY julianday(l.created_at) DESC,l.id DESC LIMIT 100''')]
+        trend = [dict(row) for row in db.execute('''SELECT strftime('%Y-%m-%dT%H:%M',created_at) AS minute,
             COUNT(*) AS total,
-            SUM(action='BLOCK' AND COALESCE(c.access_outcome,'')!='login_required') AS blocked
+            SUM(action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))) AS blocked
             FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id
+            LEFT JOIN decision_sources s ON s.event_id=l.id
             GROUP BY minute ORDER BY minute DESC LIMIT 60''')]
     trend.reverse()
     return {'totals': totals, 'reasons': reasons, 'timings': timings, 'logs': logs, 'trend': trend}
+
+
+def attach_alert_codes(con, events):
+    if not events:
+        return
+    ids = [event['id'] for event in events]
+    marks = ','.join('?' for _ in ids)
+    codes = {}
+    for row in con.execute(
+            'SELECT event_id, code FROM event_alert_codes WHERE event_id IN ('
+            + marks + ') ORDER BY position', ids):
+        codes.setdefault(row['event_id'], []).append(row['code'])
+    for event in events:
+        event['alert_codes'] = codes.get(event['id']) or event_alert_codes(
+            event, event.get('decision_source'))
 
 
 def recent_logs(db_path, limit=100, action=None, ml_label=None, http_status=None, start=None, end=None):
     where, params = where_clause(action=action, ml_label=ml_label, http_status=http_status, start=start, end=end)
     with closing(connect(db_path)) as con, con:
         query = '''SELECT access_logs.*,decision_sources.source AS decision_source
-            FROM access_logs LEFT JOIN decision_sources ON decision_sources.event_id=access_logs.id''' + where + ' ORDER BY access_logs.id DESC LIMIT ?'
+            FROM access_logs LEFT JOIN decision_sources ON decision_sources.event_id=access_logs.id''' + where + ' ORDER BY julianday(access_logs.created_at) DESC, access_logs.id DESC LIMIT ?'
         params.append(max(1, min(int(limit), 500)))
-        return [dict(x) for x in con.execute(query, params)]
+        rows = [dict(row) for row in con.execute(query, params)]
+        attach_alert_codes(con, rows)
+        return rows
 
 
 def insert_security_event(db_path, ip, role, event):
@@ -269,7 +304,7 @@ def failed_login_count(db_path, ip, since):
 
 def recent_security_events(db_path):
     with closing(connect(db_path)) as con:
-        return [dict(r) for r in con.execute('SELECT * FROM security_events ORDER BY id DESC LIMIT 30')]
+        return [dict(r) for r in con.execute('SELECT * FROM security_events ORDER BY julianday(created_at) DESC,id DESC LIMIT 30')]
 
 
 def summary(db_path, **filters):
@@ -286,3 +321,47 @@ def summary(db_path, **filters):
 def failed_password_change_count(db_path, ip, since):
     with closing(connect(db_path)) as con:
         return con.execute("SELECT COUNT(*) FROM security_events WHERE client_ip=? AND event='password_change_failed' AND created_at>=?",(ip,since)).fetchone()[0]
+
+
+DECISION_SOURCES={'path_policy','ips_policy','authorization','filesystem','ids_enforcement'}
+
+
+def paginated_logs(db_path, *, page=1, per_page=50, query='', action='', ml_label='', source=''):
+    """Bound, backwards-independent pagination for the dedicated SOC log views."""
+    if (type(page) is not int or page < 1 or type(per_page) is not int or per_page not in {25,50,100}
+            or not isinstance(query,str) or len(query)>500 or action not in {'','ALLOW','BLOCK','MISS'}
+            or ml_label not in ({''}|LABELS) or source not in ({''}|DECISION_SOURCES)):
+        raise ValueError('Invalid threat log filter')
+    clauses=[];params=[]
+    if query:
+        escaped=query.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+        clauses.append("(l.requested_path LIKE ? ESCAPE '\\' OR l.client_ip LIKE ? ESCAPE '\\')")
+        params.extend(['%'+escaped+'%']*2)
+    if action:clauses.append('l.action=?');params.append(action)
+    if ml_label:clauses.append('l.ml_label=?');params.append(ml_label)
+    if source:clauses.append('s.source=?');params.append(source)
+    where=' WHERE '+' AND '.join(clauses) if clauses else ''
+    joins=' FROM access_logs l LEFT JOIN decision_sources s ON s.event_id=l.id LEFT JOIN processing_timings t ON t.event_id=l.id'
+    with closing(connect(db_path)) as db:
+        total=db.execute('SELECT COUNT(*)'+joins+where,params).fetchone()[0]
+        pages=max(1,math.ceil(total/per_page));page=min(page,pages)
+        rows=[dict(row) for row in db.execute('''SELECT l.*,s.source AS decision_source,
+            t.ids_ms,t.ips_ms,t.total_ms'''+joins+where+' ORDER BY julianday(l.created_at) DESC,l.id DESC LIMIT ? OFFSET ?',params+[per_page,(page-1)*per_page])]
+        attach_alert_codes(db, rows)
+    return {'items':rows,'total':total,'page':page,'pages':pages,'per_page':per_page,
+            'query':query,'action':action,'ml_label':ml_label,'source':source}
+
+
+def document_statistics(db_path, paths):
+    """Aggregate actual access observations for the read-only document catalog."""
+    paths=list(paths)
+    if not paths:return {}
+    if len(paths)>10000 or any(not isinstance(path,str) for path in paths):raise ValueError('Invalid document catalog')
+    marks=','.join('?' for _ in paths)
+    with closing(connect(db_path)) as db:
+        rows=db.execute('''SELECT requested_path,COUNT(*) AS requests,
+            COALESCE(SUM(action='ALLOW'),0) AS downloads,
+            COALESCE(SUM(action='BLOCK'),0) AS blocked,
+            MAX(created_at) AS last_seen FROM access_logs WHERE requested_path IN ('''+marks+
+            ') GROUP BY requested_path',paths)
+        return {row['requested_path']:dict(row) for row in rows}

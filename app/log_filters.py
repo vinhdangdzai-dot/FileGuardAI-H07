@@ -17,7 +17,10 @@ def normalize_time(value):
         raise ValueError('Use ISO 8601 time; timezone-free form fields mean UTC') from exc
     if instant.tzinfo is None:
         instant = instant.replace(tzinfo=timezone.utc)
-    return instant.astimezone(timezone.utc).isoformat(timespec='seconds')
+    try:
+        return instant.astimezone(timezone.utc).isoformat(timespec='seconds')
+    except OverflowError as exc:
+        raise ValueError('Time filter is outside the supported UTC range') from exc
 
 
 def normalize_filters(action=None, ml_label=None, http_status=None, start=None, end=None):
@@ -47,6 +50,6 @@ def where_clause(**filters):
             parameters.append(values[key])
     for key, operator in [('start', '>='), ('end', '<=')]:
         if values[key]:
-            predicates.append('created_at' + operator + '?')
+            predicates.append('julianday(created_at)' + operator + 'julianday(?)')
             parameters.append(values[key])
     return (' WHERE ' + ' AND '.join(predicates) if predicates else ''), parameters

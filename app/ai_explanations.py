@@ -1,5 +1,6 @@
 """Optional advisory explanations. Raw paths never enter queues or providers."""
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 import hashlib
 import json
 import math
@@ -13,6 +14,9 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
+
+
+_output_language = ContextVar('explanation_language', default='Vietnamese')
 
 
 def safe_features(raw, decision, suspicious):
@@ -120,7 +124,7 @@ class ChatCompletionProvider:
         self.identity=hashlib.sha256((endpoint+'|'+model).encode()).hexdigest()
 
     def payload(self,features):
-        prompt=('Explain security indicators in Vietnamese from coarse boolean/count features only. '
+        prompt=(f'Explain security indicators in {_output_language.get()} from coarse boolean/count features only. '
                 'No original path or exploit success is known. AI is advisory and cannot authorize downloads. '
                 'Return ONLY a JSON object with why (string), traversal_type (string), risk '
                 '(low, medium, high or unknown), recommendations (string). Do not invent filenames or people.')
@@ -228,7 +232,7 @@ class GeminiProvider(ChatCompletionProvider):
         payload.pop('max_completion_tokens')
         payload['max_tokens']=self.max_tokens
         payload['response_format']={'type':'json_object'}
-        payload['messages'][0]['content'] += (' All explanatory strings MUST be in Vietnamese. '
+        payload['messages'][0]['content'] += (f' All explanatory strings MUST be in {_output_language.get()}. '
             'why states observed reasons; traversal_type states suspicious indicators only. '
             'Do not assert symlink escape, compromise or exploit success from these features. '
             'risk is an advisory assessment, not the ML probability.')
@@ -307,6 +311,7 @@ CREATE TABLE IF NOT EXISTS calls(created REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS calls_time ON calls(created);
 CREATE TABLE IF NOT EXISTS cache(fingerprint TEXT PRIMARY KEY,created REAL NOT NULL,status TEXT NOT NULL,output TEXT);
 CREATE TABLE IF NOT EXISTS analyses(event_id INTEGER PRIMARY KEY,created REAL NOT NULL,fingerprint TEXT NOT NULL,status TEXT NOT NULL,output TEXT);
+CREATE TABLE IF NOT EXISTS analysis_languages(event_id INTEGER PRIMARY KEY,locale TEXT NOT NULL CHECK(locale IN ('vi','en')));
 CREATE TABLE IF NOT EXISTS provenance(event_id INTEGER PRIMARY KEY,provider TEXT NOT NULL,model TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS analysis_timings(event_id INTEGER PRIMARY KEY,started REAL NOT NULL,completed REAL,duration_ms REAL);'''
 
@@ -339,22 +344,25 @@ class ExplanationService:
     def set_enabled(self,value):
         with self._connect() as db:db.execute('INSERT INTO settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled',(int(value),))
 
-    def submit(self,event_id,raw,decision,suspicious):
+    def submit(self,event_id,raw,decision,suspicious,locale='vi'):
         # No disk, waiting or network on the download thread. Queue contains
         # only coarse features and local numeric log ID (ID is never sent).
         if self.provider is None or type(event_id) is not int or event_id<=0 or not (decision=='BLOCK' or suspicious):return False
-        try:self.queue.put_nowait((event_id,safe_features(raw,decision,suspicious)))
+        try:self.queue.put_nowait((event_id,safe_features(raw,decision,suspicious),'en' if locale=='en' else 'vi'))
         except queue.Full:self.dropped+=1;return False
         return True
 
-    def _process(self,event_id,features):
+    def _process(self,event_id,features,locale='vi'):
         if not self._enabled():return
-        now=time.time();fingerprint=hashlib.sha256((self.provider.identity+json.dumps(features,sort_keys=True)).encode()).hexdigest()
+        locale = 'en' if locale == 'en' else 'vi'
+        language_suffix = '|locale:' + locale
+        now=time.time();fingerprint=hashlib.sha256((self.provider.identity+json.dumps(features,sort_keys=True)+language_suffix).encode()).hexdigest()
         pending_window=max(30,3*getattr(self.provider,'timeout',3)+10)
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('INSERT OR IGNORE INTO provenance VALUES(?,?,?)',
                        (event_id,getattr(self.provider,'name','custom'),getattr(self.provider,'model','unknown')))
+            db.execute('INSERT OR IGNORE INTO analysis_languages VALUES(?,?)', (event_id, locale))
             cached=db.execute('SELECT * FROM cache WHERE fingerprint=?',(fingerprint,)).fetchone()
             if cached and ((cached['status']=='success' and cached['created']>now-86400) or (cached['status']=='pending' and cached['created']>now-pending_window)):
                 db.execute('INSERT OR IGNORE INTO analyses VALUES(?,?,?,?,?)',(event_id,now,fingerprint,'cached' if cached['status']=='success' else 'waiting',cached['output']))
@@ -371,10 +379,12 @@ class ExplanationService:
         started=time.time();clock=time.perf_counter();called=False
         if self._enabled():
             called=True
+            token = _output_language.set('English' if locale == 'en' else 'Vietnamese')
             try:
                 output=json.dumps(validate_output(self.provider.analyze(features)),ensure_ascii=False);status='success'
             except ProviderError as error:status=str(error) if str(error) in {'quota','authentication','network','timeout','invalid_response','provider_error','invalid_request','model_unavailable','invalid_features'} else 'provider_error'
             except Exception:status='provider_error'  # Never persist exception text, headers or response bodies.
+            finally:_output_language.reset(token)
         elapsed=(time.perf_counter()-clock)*1000 if called else None
         with self._connect() as db:
             db.execute('UPDATE cache SET status=?,output=? WHERE fingerprint=?',(status,output,fingerprint))
@@ -403,6 +413,9 @@ class ExplanationService:
                     has_timings=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='analysis_timings'").fetchone()
                     source+=",t.started,t.completed,t.duration_ms" if has_timings else ",NULL AS started,NULL AS completed,NULL AS duration_ms"
                     join+=" LEFT JOIN analysis_timings t USING(event_id)" if has_timings else ""
+                    has_language = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='analysis_languages'").fetchone()
+                    source += ",g.locale" if has_language else ",NULL AS locale"
+                    join += " LEFT JOIN analysis_languages g USING(event_id)" if has_language else ""
                     query="SELECT a.event_id,a.created,"+source+",CASE WHEN a.status='waiting' THEN COALESCE(c.status,'pending') ELSE a.status END AS status,CASE WHEN a.status='waiting' THEN c.output ELSE a.output END AS output FROM analyses a LEFT JOIN cache c USING(fingerprint)"+join
                     params=()
                     if event_id is not None:query+=' WHERE a.event_id=?';params=(event_id,)
@@ -414,6 +427,46 @@ class ExplanationService:
         except (sqlite3.Error,OSError,ValueError,TypeError):unavailable=True
         return {'enabled':enabled,'configured':self.provider is not None,'provider':getattr(self.provider,'name','custom') if self.provider is not None else 'offline',
                 'model':getattr(self.provider,'model',None),'unavailable':unavailable,'rows':rows,'dropped':self.dropped,'limit':self.limit}
+
+    def intelligence(self,page=1,per_page=25):
+        """Read-only operational view over the existing Gemini sidecar tables."""
+        if type(page) is not int or page<1 or per_page not in {25,50}:raise ValueError('Invalid intelligence pagination')
+        result={'items':[],'total':0,'page':1,'pages':1,'per_page':per_page,
+                'calls':0,'cache_hits':0,'average_ms':None,'status_counts':{},'unavailable':False}
+        if not self.path.is_file():
+            return result
+        try:
+            with closing(sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
+                db.row_factory=sqlite3.Row
+                db.execute('BEGIN')
+                tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                provenance="p.provider,p.model" if 'provenance' in tables else "NULL AS provider,NULL AS model"
+                timing="t.duration_ms" if 'analysis_timings' in tables else "NULL AS duration_ms"
+                joins=" LEFT JOIN provenance p USING(event_id)" if 'provenance' in tables else ""
+                language = "g.locale" if 'analysis_languages' in tables else "NULL AS locale"
+                if 'analysis_languages' in tables:
+                    joins += " LEFT JOIN analysis_languages g USING(event_id)"
+                if 'analysis_timings' in tables:
+                    joins+=" LEFT JOIN analysis_timings t USING(event_id)"
+                    result['average_ms']=db.execute('SELECT AVG(duration_ms) FROM analysis_timings WHERE duration_ms IS NOT NULL').fetchone()[0]
+                result['calls']=db.execute('SELECT COUNT(*) FROM calls').fetchone()[0]
+                result['cache_hits']=db.execute("SELECT COUNT(*) FROM analyses WHERE status='cached'").fetchone()[0]
+                result['status_counts']={row['status']:row['count'] for row in db.execute('SELECT status,COUNT(*) AS count FROM analyses GROUP BY status')}
+                result['total']=db.execute('SELECT COUNT(*) FROM analyses').fetchone()[0]
+                result['pages']=max(1,math.ceil(result['total']/per_page));result['page']=min(page,result['pages'])
+                rows=db.execute(f"""SELECT a.event_id,a.created,
+                    CASE WHEN a.status='waiting' THEN COALESCE(c.status,'pending') ELSE a.status END AS status,
+                    CASE WHEN a.status='waiting' THEN c.output ELSE a.output END AS output,
+                    {provenance},{timing},{language} FROM analyses a LEFT JOIN cache c USING(fingerprint){joins}
+                    ORDER BY a.created DESC,a.event_id DESC LIMIT ? OFFSET ?""",
+                    (per_page,(result['page']-1)*per_page))
+                for row in rows:
+                    item=dict(row);raw=item.pop('output')
+                    try:item['analysis']=validate_output(json.loads(raw)) if raw else None
+                    except (ValueError,TypeError,KeyError,ProviderError):item['analysis']=None;item['status']='invalid_response'
+                    result['items'].append(item)
+        except (sqlite3.Error,OSError,ValueError,TypeError):result['unavailable']=True
+        return result
 
     def close(self):
         self.stop.set()

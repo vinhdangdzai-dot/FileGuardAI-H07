@@ -33,13 +33,13 @@
     const menu = document.getElementById('theme-menu');
     if (!picker || !toggle || !menu) return;
     const choices = [...menu.querySelectorAll('[data-theme-choice]')];
-    const names = {light:'Sáng', dark:'Tối', system:'Theo hệ thống'};
+    const names = {light:window.cgsText('Sáng'), dark:window.cgsText('Tối'), system:window.cgsText('Theo hệ thống')};
     const close = focus => { menu.hidden = true; toggle.setAttribute('aria-expanded','false'); if (focus) toggle.focus(); };
     function sync() {
       picker.hidden = false;
       toggle.querySelector('[data-theme-icon]').textContent = resolve() === 'dark' ? '☾' : '☀';
-      toggle.setAttribute('aria-label', `Giao diện: ${names[preference]} (${names[resolve()]}). Chọn Sáng, Tối hoặc Theo hệ thống`);
-      toggle.title = `Giao diện: ${names[preference]}`;
+      toggle.setAttribute('aria-label', `${window.cgsText("Giao diện")}: ${names[preference]} (${names[resolve()]}). ${window.cgsText("Chọn giao diện Sáng, Tối hoặc Theo hệ thống")}`);
+      toggle.title = `${window.cgsText("Giao diện")}: ${names[preference]}`;
       choices.forEach(button => button.setAttribute('aria-checked',String(button.dataset.themeChoice === preference)));
     }
     function open(last=false) {

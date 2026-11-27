@@ -1,0 +1,8 @@
+{% from 'components/_kpi_card.html' import kpi_card %}
+{% set missed=(counts.total or 0)-(counts.allowed or 0)-(counts.blocked or 0) %}
+<p class="table-note">{{localized_text('Chặn theo chính sách đường dẫn','Path policy blocks')}} <strong>{{download_stats.path_blocks}}</strong> · {{localized_text('Yêu cầu đăng nhập để tải tệp hạn chế','Sign-in required for restricted files')}} <strong>{{download_stats.login_required}}</strong><span>. {{localized_text('Từ chối theo quyền tải được thống kê riêng với cảnh báo đường dẫn.','Authorization denials are counted separately from path alerts.')}}</span></p>
+<div class="stat-grid">
+{% for label,value,accent,symbol,detail in [('TỔNG REQUEST',counts.total,'','◈','Yêu cầu trong tập lọc'),('ALLOW',counts.allowed,'accent-green','✓','Đường dẫn được cho phép'),('BLOCK',counts.blocked,'accent-red','×','Vi phạm chính sách'),('MISS',missed,'accent-yellow','–','Tệp không tồn tại')] %}
+{{kpi_card(alert_label(label) if label != 'TỔNG REQUEST' else localized_text('Tổng yêu cầu','Total requests'),value,tr(detail),accent,symbol)}}{% endfor %}
+{{kpi_card(tr('Tỷ lệ chặn'), ('%.1f%%'|format(100 * (counts.blocked or 0) / counts.total)) if counts.total else '—',tr('Trong tập lọc'))}}
+{{kpi_card(tr('Thời gian xử lý trung bình'), ('%.2f ms'|format(download_stats.mean_duration_ms)) if download_stats.mean_duration_ms is not none else '—',tr('Thời gian xử lý tại ứng dụng'))}}</div>

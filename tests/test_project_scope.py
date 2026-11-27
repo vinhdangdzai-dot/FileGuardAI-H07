@@ -127,7 +127,7 @@ def test_application_ips_is_admin_only_and_uses_persisted_sqlite_data(lab):
     assert data['logs'][0]['requested_path']=='../outside.txt'
     login(client,password=PASSWORD)
     page=client.get('/admin/ips')
-    assert page.status_code==200 and b'Application IPS' in page.data and b'#2' in page.data
+    assert page.status_code==200 and 'Ngăn chặn Path Traversal'.encode() in page.data and b'#2' in page.data
 
 
 def test_ips_blocks_when_ids_is_unavailable_and_records_separate_timings(lab):

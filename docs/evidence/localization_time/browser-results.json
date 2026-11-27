@@ -1,0 +1,1909 @@
+{
+  "checks": [
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "vi",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "dark",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "dark",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "dark",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "light",
+      "width": 1920,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "light",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "light",
+      "width": 768,
+      "passed": true
+    },
+    {
+      "route": "/",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/login",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/threat-logs?q=demo",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-detection",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/gemini-intelligence",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/alerts",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/ips",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/documents",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/settings",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-evaluation",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/ai-training",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/password",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/account/mfa",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/admin/accounts",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/dashboard/events/1",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    },
+    {
+      "route": "/missing-fixture",
+      "locale": "en",
+      "theme": "light",
+      "width": 390,
+      "passed": true
+    }
+  ],
+  "keyboard_switch_preserved_query": true
+}

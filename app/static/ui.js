@@ -61,7 +61,7 @@
   const normalized = text => text.normalize('NFC').toLocaleLowerCase('vi');
   const extension = path => {
     const filename = path.split('/').pop();
-    return filename.includes('.') ? filename.split('.').pop().toLowerCase() : '(không đuôi)';
+    return filename.includes('.') ? filename.split('.').pop().toLowerCase() : window.cgsText('(không đuôi)');
   };
   if (search && type) {
     [...new Set(rows.map(row => extension(row.dataset.filePath)))].sort().forEach(ext => {
@@ -74,7 +74,7 @@
         if (!row.hidden) visible += 1;
       });
       document.getElementById('file-no-match').hidden = rows.length === 0 || visible > 0;
-      document.getElementById('file-result-count').textContent = `${visible} / ${rows.length} tệp trong danh sách đang hiển thị. Tìm kiếm không gửi yêu cầu tải.`;
+      document.getElementById('file-result-count').textContent = `${visible} / ${rows.length} ${window.cgsText("tệp trong danh sách đang hiển thị. Tìm kiếm không gửi yêu cầu tải.")}`;
     };
     search.addEventListener('input', filter); type.addEventListener('change', filter);
     document.querySelector('[data-file-tools]').hidden = false;
@@ -85,7 +85,7 @@
   // report success without a backend response; errors use Flask's error page.
   function pendingDownload(button) {
     const status = document.getElementById('download-feedback');
-    if (status) status.textContent = 'Đã gửi yêu cầu tải. Backend sẽ xác minh; xem thông báo lỗi hoặc tệp tải trong trình duyệt.';
+    if (status) status.textContent = window.cgsText('Đã gửi yêu cầu tải. Backend sẽ xác minh; xem thông báo lỗi hoặc tệp tải trong trình duyệt.');
     if (button) { button.setAttribute('aria-busy', 'true'); window.setTimeout(() => button.removeAttribute('aria-busy'), 1800); }
   }
   document.querySelector('[data-download-form]')?.addEventListener('submit', event => pendingDownload(event.target.querySelector('button')));
@@ -97,9 +97,9 @@
     reveal.addEventListener('click', () => {
       const visible = password.type === 'password';
       password.type = visible ? 'text' : 'password';
-      reveal.textContent = visible ? 'Ẩn' : 'Hiện';
+      reveal.textContent = visible ? window.cgsText('Ẩn') : window.cgsText('Hiện');
       reveal.setAttribute('aria-pressed', String(visible));
-      reveal.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      reveal.setAttribute('aria-label', visible ? window.cgsText('Ẩn mật khẩu') : window.cgsText('Hiện mật khẩu'));
     });
   }
   const originalLabels = new WeakMap();
@@ -120,9 +120,9 @@
     });
     if (password && reveal) {
       password.type = 'password';
-      reveal.textContent = 'Hiện';
+      reveal.textContent = window.cgsText('Hiện');
       reveal.setAttribute('aria-pressed', 'false');
-      reveal.setAttribute('aria-label', 'Hiện mật khẩu');
+      reveal.setAttribute('aria-label', window.cgsText('Hiện mật khẩu'));
     }
   });
 })();

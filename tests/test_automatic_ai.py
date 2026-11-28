@@ -41,7 +41,7 @@ def factory(tmp_path,monkeypatch):
         return app,app.test_client(),predictor
     yield make
     for app in applications:
-        app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+        app.extensions['recovery_mail'].close()
 
 
 def csrf(client,path='/'):

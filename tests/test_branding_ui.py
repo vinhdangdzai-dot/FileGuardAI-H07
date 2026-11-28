@@ -16,13 +16,15 @@ def test_brand_identity_on_pages_and_errors(tmp_path,path,status):
     response=client.get(path)
     assert response.status_code==status
     html=response.get_data(as_text=True)
-    assert 'CANH GÁC SỐ' in html and 'by HuuVinh' in html
+    assert 'CANH GÁC SỐ' in html and 'HuuVinh' in html and 'SECURITY OPERATIONS' in html
     assert 'CANH GÁC SỐ' in html.split('<title>')[1].split('</title>')[0]
     assert 'FileGuard AI' not in html and 'FILEGUARD AI' not in html
     assert 'FileGuardAI-H07' not in html
-    assert 'class="brand-svg"' in html
+    assert 'brand/shield-dark.svg' in html and 'brand/shield-light.svg' in html
+    for asset in ('shield-dark.svg','shield-light.svg','shield-compact.svg','nav.svg'):
+        assert client.get('/static/brand/' + asset).mimetype == 'image/svg+xml'
     svg=client.get('/static/favicon.svg')
-    assert svg.status_code==200 and b'<circle' in svg.data
+    assert svg.status_code==200 and b'<path' in svg.data
 
 
 def test_branding_503_uses_shared_shell(tmp_path,monkeypatch):
@@ -35,4 +37,4 @@ def test_branding_503_uses_shared_shell(tmp_path,monkeypatch):
     response=app.test_client().get('/download?path=ok.txt')
     assert response.status_code==503
     html=response.get_data(as_text=True)
-    assert 'CANH GÁC SỐ' in html and 'by HuuVinh' in html and 'FileGuard AI' not in html
+    assert 'CANH GÁC SỐ' in html and 'HuuVinh' in html and 'SECURITY OPERATIONS' in html and 'FileGuard AI' not in html

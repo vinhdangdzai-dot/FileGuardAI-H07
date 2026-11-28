@@ -30,7 +30,7 @@ def lab(tmp_path):
     app=create_app(cfg)
     register(app.config['DATABASE'],'reader','reader@example.test','Reader',PASSWORD,'local')
     yield app,app.test_client(),cfg
-    app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+    app.extensions['recovery_mail'].close()
 
 
 def query(app,sql):
@@ -159,14 +159,11 @@ def test_ml_errors_never_decide_access_and_auth_denial_is_not_path_alert(lab,mon
     model=Path(cfg['DATABASE']).parent/'fixture-model';model.write_bytes(b'LOCAL-MOCK')
     monkeypatch.setattr('joblib.load',Mock(return_value=Mock(predict_proba=lambda rows:[[1-score,score]])))
     app=create_app({**cfg,'MODEL_PATH':model});client=app.test_client()
-    submit=Mock();app.extensions['ai_explanations'].submit=submit
     response=client.get('/download',query_string={'path':path})
     assert response.status_code==status
     assert query(app,'SELECT ml_score FROM access_logs ORDER BY id DESC LIMIT 1')[0][0]==score
     assert query(app,'SELECT rule FROM alerts ORDER BY id DESC LIMIT 1')[0][0]==rule
-    if path.startswith('restricted/'):
-        assert not submit.called
-    app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+    app.extensions['recovery_mail'].close()
 
 
 def test_dedup_retains_all_event_ids_and_admin_detail_works_offline(lab):
@@ -180,7 +177,6 @@ def test_dedup_retains_all_event_ids_and_admin_detail_works_offline(lab):
     page=client.get('/dashboard/events/1')
     assert page.status_code==200 and b'../outside.txt' in page.data
     assert 'Khuyến nghị cục bộ theo quy tắc'.encode() in page.data
-    assert 'Gemini chỉ giải thích'.encode() in page.data
     assert client.get('/admin').status_code==200
 
 

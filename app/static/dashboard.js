@@ -65,20 +65,12 @@
   syncCalendar();
   if (decisions) {
     draw('eventsChart', {type:'doughnut', data:{labels:['Cho phép','Từ chối','Không tìm thấy'].map(window.cgsText),datasets:[{data:[decisions.allowed,decisions.blocked,decisions.missed],backgroundColor:initial.decisions,borderWidth:0,hoverOffset:5}]},options:{...base,cutout:'76%'}});
-    const times = read('trend-data') || [];
-    const minutes = new Map();
-    times.forEach(time => {
-      const timestamp = window.cgsVietnamTime(time, 'iso');
-      if (timestamp === '—') return;
-      const key = timestamp.slice(0,16);
-      minutes.set(key, (minutes.get(key) || 0) + 1);
-    });
-    const points = [...minutes.entries()].sort(([a],[b]) => a.localeCompare(b));
+    const points = read('trend-data') || [];
     draw('trendChart', {
       type: 'line',
       data: {
-        labels: points.map(([time]) => window.cgsVietnamTime(time)),
-        datasets: [{label:window.cgsText('Request trong bảng'), data:points.map(([,count])=>count),
+        labels: points.map(({day}) => day.split('-').reverse().join('/')),
+        datasets: [{label:window.cgsText('Tổng request'), data:points.map(({events}) => events),
           borderColor:colors[0], backgroundColor:initial.fill, fill:true, tension:.25, pointRadius:3}]
       },
       options: {

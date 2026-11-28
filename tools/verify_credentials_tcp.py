@@ -21,15 +21,10 @@ def serve(scope):
     from werkzeug.serving import make_server,WSGIRequestHandler
     class Quiet(WSGIRequestHandler):
         def log_request(self,*args,**kwargs):pass
-    class OfflineProvider:
-        identity='credential-fixture-offline'
-        def analyze(self,features):
-            from app.ai_explanations import ProviderError
-            raise ProviderError('offline_fixture')
     app=create_app({'FILES_ROOT':scope/'shared','DATABASE':scope/'audit.sqlite3',
         'ADMIN_HASH_FILE':scope/'admin_password.hash','AUDITOR_HASH_FILE':scope/'auditor_password.hash',
         'ADMIN_PASSWORD':None,'SECRET_KEY':os.environ['H07_FIXTURE_SESSION_KEY'],
-        'MFA_KEY_FILE':scope/'mfa_keys.json','MFA_KEYS':None,'AI_EXPLANATION_ADAPTER':OfflineProvider(),
+        'MFA_KEY_FILE':scope/'mfa_keys.json','MFA_KEYS':None,
         'ACCOUNT_SMTP_HOST':'','ACCOUNT_SMTP_FROM':'','ACCOUNT_RESET_ORIGIN':''})
     server=make_server('127.0.0.1',0,app)
     print(server.server_port,flush=True)

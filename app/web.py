@@ -92,11 +92,8 @@ def create_app(config=None):
     app.config.setdefault('MFA_KEY_FILE', (os.environ.get('ACCOUNT_MFA_KEY_FILE') if not app.testing else None) or Path(app.config['DATABASE']).parent/'mfa_keys.json')
     app.config.setdefault('MFA_KEYS',os.environ.get('ACCOUNT_MFA_KEYS') if not app.testing else None)
 
-    app.config.setdefault('AI_EXPLANATION_DATABASE',Path(app.config['DATABASE']).parent/'ai_explanations.sqlite3')
-    if Path(app.config['AI_EXPLANATION_DATABASE']).resolve()==Path(app.config['DATABASE']).resolve():
-        raise ValueError('AI explanation sidecar must be separate from business database')
     root = Path(app.config['FILES_ROOT'])
-    for private in (app.config['AI_EXPLANATION_DATABASE'],app.config['DATABASE'], app.config['MODEL_PATH'], app.config['TRAINING_DATA_PATH'],
+    for private in (app.config['DATABASE'], app.config['MODEL_PATH'], app.config['TRAINING_DATA_PATH'],
                     app.config['EXPERIMENTAL_MODEL_PATH'], app.config['EVALUATION_ROOT'],
                     app.config.get('ADMIN_HASH_FILE', BASE / 'instance/admin_password.hash'),
                     app.config.get('AUDITOR_HASH_FILE', BASE / 'instance/auditor_password.hash'),app.config['MFA_KEY_FILE']):
@@ -138,30 +135,6 @@ def create_app(config=None):
     app.extensions['recovery_mail']=RecoveryMail(app)
     app.register_blueprint(account_blueprint)
 
-    from .ai_explanations import ExplanationService, ChatCompletionProvider, GeminiProvider, GeminiNativeProvider
-    adapter = app.config.get('AI_EXPLANATION_ADAPTER')
-    api_key = os.environ.get('AI_EXPLANATION_API_KEY')
-    model = os.environ.get('AI_EXPLANATION_MODEL')
-    if adapter is None and not app.testing and api_key and model:
-        try:
-            provider_name=os.environ.get('AI_EXPLANATION_PROVIDER','openai-compatible')
-            if provider_name in {'gemini','gemini-native'}:
-                provider_class=GeminiNativeProvider if provider_name=='gemini-native' else GeminiProvider
-                adapter=provider_class(api_key,model,os.environ.get('AI_EXPLANATION_TIMEOUT','20'),
-                                       max_tokens=os.environ.get('AI_EXPLANATION_MAX_TOKENS','2048'))
-            elif provider_name=='openai-compatible':
-                adapter = ChatCompletionProvider(api_key,os.environ.get('AI_EXPLANATION_ENDPOINT','https://api.openai.com/v1/chat/completions'),model,os.environ.get('AI_EXPLANATION_TIMEOUT','3'))
-            else:
-                raise ValueError('Unsupported AI provider')
-        except (ValueError,TypeError):
-            app.logger.error('AI explanation provider configuration invalid; offline mode retained')
-    try:
-        call_limit = int(os.environ.get('AI_EXPLANATION_HOURLY_LIMIT','20'))
-    except ValueError:
-        call_limit = 20
-    explanations = ExplanationService(app.config['AI_EXPLANATION_DATABASE'],adapter,limit=call_limit)
-    app.extensions['ai_explanations'] = explanations
-
     predictor = None
     model_status = 'unavailable'
     model_path = Path(app.config['MODEL_PATH'])
@@ -183,26 +156,11 @@ def create_app(config=None):
     @app.context_processor
     def global_ai_status():
         """Expose honest, read-only engine states to the shared application shell."""
-        snapshot=explanations.snapshot()
-        if not snapshot['configured']:
-            gemini={'code':'not_configured','label':localized_text('Chưa cấu hình','Not configured'),'tone':'muted'}
-        elif snapshot['unavailable']:
-            gemini={'code':'degraded','label':localized_text('Không khả dụng','Unavailable'),'tone':'danger'}
-        elif not snapshot['enabled']:
-            gemini={'code':'disabled','label':localized_text('Đã tắt','Disabled'),'tone':'muted'}
-        elif not snapshot['rows']:
-            gemini={'code':'configured','label':localized_text('Đã cấu hình · chưa kiểm tra','Configured · unverified'),'tone':'warning'}
-        elif snapshot['rows'][0]['status'] in {'success','cached'}:
-            gemini={'code':'connected','label':localized_text('Đã kết nối','Connected'),'tone':'success'}
-        elif snapshot['rows'][0]['status'] in {'pending','waiting'}:
-            gemini={'code':'configured','label':localized_text('Đã cấu hình · chưa kiểm tra','Configured · unverified'),'tone':'warning'}
-        else:
-            gemini={'code':'degraded','label':localized_text('Không khả dụng','Unavailable'),'tone':'danger'}
-        gemini.update(provider=snapshot['provider'],model=snapshot['model'])
-        return {'global_ai_status':{
-            'local':{'ready':predictor is not None,'label':localized_text('Sẵn sàng','Ready') if predictor is not None else alert_label('unavailable'),
-                     'alert_code':{'ready':'AI-003','error':'AI-004'}.get(model_status)},
-            'gemini':gemini}}
+        return {'global_ai_status': {'local': {
+            'ready': predictor is not None,
+            'label': localized_text('Sẵn sàng','Ready') if predictor is not None else alert_label('unavailable'),
+            'alert_code': {'ready':'AI-003','error':'AI-004'}.get(model_status),
+        }}}
 
     def score_path(text):
         if len(text) > 4096:
@@ -330,12 +288,6 @@ def create_app(config=None):
                 f.close()
             app.logger.exception('Cannot persist access event; file response withheld')
             return render_template('error.html', code=503, message='Không thể ghi nhật ký. Vui lòng thử lại sau.'), 503
-        try:
-            if context['access_outcome']!='login_required':
-                explanations.submit(event_id,raw,action,ml_label=='suspicious',display_locale())
-        except Exception:
-            # Supplementary processing must never withhold or alter the file response.
-            pass
         if action != 'ALLOW':
             return render_template('error.html', code=status, event_id=event_id,
                                    login_required=decision_source == 'authorization',
@@ -368,7 +320,7 @@ def create_app(config=None):
             action,status,reason,source='BLOCK',403,str(exc) if isinstance(exc,RejectedPath) else 'Vi phạm chính sách đường dẫn.','ips_policy'
         if action=='ALLOW' and enforcement_mode=='block' and score is not None and score>=block_threshold:
             action,status,reason,source='BLOCK',403,'Bị chặn bởi chế độ thực thi IDS đã cấu hình.','ids_enforcement'
-        from .ai_explanations import safe_features
+        from .path_indicators import safe_features
         indicators=safe_features(raw,action,label=='suspicious')
         duration=(time.perf_counter()-started)*1000
         from .database import insert_analysis_event
@@ -531,23 +483,13 @@ def create_app(config=None):
             abort(400)
         logs = recent_logs(app.config['DATABASE'], **filters)
         counts = summary(app.config['DATABASE'], **filters)
-        score_bins = [0] * 5
-        block_sources = {}
-        for event in logs:
-            score = event['ml_score']
-            if score is not None and 0 <= score <= 1:
-                score_bins[min(4, int(score * 5))] += 1
-            if event['action'] == 'BLOCK':
-                source = event['decision_source'] or 'legacy'
-                block_sources[source] = block_sources.get(source, 0) + 1
-        from .database import automation_statistics,download_statistics
+        from .database import automation_statistics, dashboard_distributions, download_statistics
         return render_template('dashboard.html', logs=logs, counts=counts,
                                download_stats=download_statistics(app.config['DATABASE'],**filters),
                                automation=automation_statistics(app.config['DATABASE']),
-                               score_bins=dict(zip(('[0, 0.2)', '[0.2, 0.4)', '[0.4, 0.6)', '[0.6, 0.8)', '[0.8, 1]'), score_bins)),
-                               block_sources=block_sources,
+                               **dashboard_distributions(app.config["DATABASE"], **filters),
                                security_events=recent_security_events(app.config['DATABASE']), filters=filters,
-                               ai_explanations=explanations.snapshot())
+                               enforcement_mode=enforcement_mode)
 
     @app.get('/dashboard/overview-metrics')
     @admin_required
@@ -595,15 +537,6 @@ def create_app(config=None):
             event['features']=[{'name':name,'value':value} for name,value in zip(FEATURE_NAMES,extract_features(event['requested_path']))]
         return render_template('ai_detection.html',events=data,sources=sorted(DECISION_SOURCES))
 
-    @app.get('/dashboard/gemini-intelligence')
-    @admin_required
-    def gemini_intelligence():
-        from types import SimpleNamespace
-        try:data=SimpleNamespace(**explanations.intelligence(page_number(),25))
-        except ValueError:abort(400)
-        return render_template('gemini_intelligence.html',intelligence=data,
-                               ai_explanations=explanations.snapshot())
-
     @app.get('/admin/settings')
     @admin_required
     def admin_settings():
@@ -614,22 +547,15 @@ def create_app(config=None):
             with closing(connect(app.config['DATABASE'])) as db:
                 database_ok=db.execute('PRAGMA quick_check').fetchone()[0]=='ok'
         except sqlite3.Error:pass
-        provider=explanations.provider
-        gemini_limits={
-            'timeout':getattr(provider,'timeout',None),
-            'max_tokens':getattr(provider,'max_tokens',None),
-            'hourly_limit':explanations.limit,
-        }
         return render_template('settings.html',database_ok=database_ok,model_status=model_status,
-                               enforcement_mode=enforcement_mode,ai_explanations=explanations.snapshot(),
-                               gemini_limits=gemini_limits)
+                               enforcement_mode=enforcement_mode)
 
     @app.get('/dashboard/events/<int:event_id>')
     @admin_required
     def event_detail(event_id):
         from .database import connect
         from contextlib import closing
-        from .ai_explanations import safe_features
+        from .path_indicators import safe_features
         with closing(connect(app.config['DATABASE'])) as db:
             row=db.execute('SELECT * FROM access_logs WHERE id=?',(event_id,)).fetchone()
             linked_alert=db.execute('SELECT a.* FROM alerts a JOIN alert_events e ON e.alert_id=a.id WHERE e.event_id=?',(event_id,)).fetchone()
@@ -641,12 +567,10 @@ def create_app(config=None):
         if row is None:abort(404)
         event=dict(row)
         codes = codes or event_alert_codes(event, source['source'] if source else None)
-        snapshot=explanations.snapshot(event_id)
         return render_template('event_detail.html',event=event,alert_codes=codes,download_context=dict(context) if context else None,
                                processing_timing=dict(timing) if timing else None,
                                decision_source=source['source'] if source else None,
-                               linked_alert=dict(linked_alert) if linked_alert else None,ai_explanations=snapshot,
-                               analysis=snapshot['rows'][0] if snapshot['rows'] else None,
+                               linked_alert=dict(linked_alert) if linked_alert else None,
                                indicators=safe_features(event['requested_path'],event['action'],event['ml_label']=='suspicious'))
 
     @app.get('/admin/documents')
@@ -752,19 +676,6 @@ def create_app(config=None):
         return {'enabled':enabled,'new_count':new,'items':items,
                 'cursor':items[-1]['id'] if items else latest}
 
-    @app.post('/dashboard/ai-analysis/settings')
-    @admin_required
-    def ai_analysis_settings():
-        value = request.form.get('enabled')
-        if value not in {'0','1'}:abort(400)
-        insert_security_event(app.config['DATABASE'],request.remote_addr or 'unknown','admin','ai_explanations_setting_change_requested')
-        try:
-            explanations.set_enabled(value=='1')
-        except (sqlite3.Error,OSError):
-            return render_template('error.html',code=503,message='Không thể lưu cấu hình phân tích AI.'),503
-        flash('Đã lưu cấu hình phân tích AI. Thiếu key/model thì vẫn chạy offline.','success')
-        return redirect(url_for('dashboard',_anchor='ai-analysis'))
-
     @app.post('/dashboard/logs/export')
     @roles_required('admin')
     def export_logs():
@@ -773,10 +684,20 @@ def create_app(config=None):
         writer = csv.writer(buffer)
         writer.writerow(fields)
         try:
-            filters = dashboard_filters(request.form)
+            if request.form.get('scope') == 'threat_logs':
+                from .database import paginated_logs
+                filters = {key: request.form.get(key, '') for key in ('query','action','ml_label','source')}
+                rows = []
+                for page in range(1, 6):
+                    result = paginated_logs(app.config['DATABASE'], page=page, per_page=100, **filters)
+                    rows.extend(result['items'])
+                    if page >= result['pages']:
+                        break
+            else:
+                rows = recent_logs(app.config['DATABASE'], 500, **dashboard_filters(request.form))
         except ValueError:
             abort(400)
-        for row in recent_logs(app.config['DATABASE'], 500, **filters):
+        for row in rows:
             writer.writerow([("'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value)
                              if isinstance(value := row[k], str) else value for k in fields])
         insert_security_event(app.config['DATABASE'], request.remote_addr or 'unknown', 'admin', 'logs_exported')

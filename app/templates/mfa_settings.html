@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Bảo mật hai yếu tố · CANH GÁC SỐ{% endblock %}
+{% extends 'base.html' %}{% block title %}{{localized_text('Bảo mật hai yếu tố','Two-factor settings')}} · CANH GÁC SỐ{% endblock %}
 {% block content %}<header class="page-heading"><div><span class="eyebrow">{{localized_text('TÀI KHOẢN / BẢO MẬT','ACCOUNT / SECURITY')}}</span><h1>{{tr('Bảo mật hai yếu tố')}}</h1><p>{{localized_text('TOTP bắt buộc cho Admin.','Administrators must use TOTP.')}} Còn {{remaining}} {{localized_text('mã dự phòng chưa dùng.','unused backup codes.')}}</p></div></header>
 <section class="panel account-panel">{% if error %}<p class="alert alert-danger" role="alert">{{error}}</p>{% endif %}
 <h2>{{tr('Đổi thiết bị và cấp mã dự phòng mới')}}</h2><p>{{tr('Cần mật khẩu hiện tại và mã TOTP/mã dự phòng chưa dùng. Thiết bị cũ vẫn có hiệu lực đến khi thiết bị mới được xác nhận.')}}</p><p class="table-note">{{tr('Nếu vừa dùng TOTP để đăng nhập, chờ mã mới hoặc dùng mã dự phòng. Bật đồng bộ giờ tự động trên điện thoại và máy chủ.')}}</p>

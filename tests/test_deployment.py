@@ -27,7 +27,7 @@ def test_nginx_overwrites_forwarded_ip_and_does_not_expose_private_files():
 
 def test_deploy_templates_contain_no_secret_and_updates_do_not_train_or_force_push():
     combined='\n'.join(p.read_text(encoding='utf-8') for p in DEPLOY.iterdir() if p.is_file())
-    assert 'AI_EXPLANATION_API_KEY=\n' in combined
+    assert 'AI_EXPLANATION_' not in combined
     assert 'SECRET_KEY=\n' in combined
     assert 'git push --force' not in combined
     update=text('update.sh')

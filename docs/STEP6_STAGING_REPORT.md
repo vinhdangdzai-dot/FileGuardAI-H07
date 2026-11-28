@@ -10,11 +10,10 @@ Ngày 26/11/2026. Phạm vi đã chạy là 6.1 trên Windows. Các lệnh Ubunt
 | Tiêu chí Git không chứa database | **FAIL** | Index đã theo dõi bốn file events.sqlite3 trong docs/evaluations/http_{292f5a56f68c,3245b6dbb578} và docs/evidence/tcp_{20261116T152600Z_66df95,20261116T155000Z_ee53b7}. Có 11 model joblib lịch sử. Cần chủ dự án phân loại nguồn gốc, quyền công bố và xử lý riêng. |
 | Mẫu khóa đã biết | Không thấy kết quả khớp | Quét text tracked và untracked ngoài ignore cho các tiền tố Google, GitHub, sk- và private-key PEM. Kiểm tra diff lịch sử các ref local cho mẫu Google/GitHub/PEM. Phạm vi này không chứng nhận ảnh, binary, mật khẩu tùy ý hoặc mọi ref trên remote. Giữ ảnh MFA/tài khoản ở local cho đến khi kiểm tra thủ công. |
 | VPS, Ubuntu pytest/symlink, TLS, cookie, tải, giao diện, hiệu năng | CHƯA CHẠY | Chờ người vận hành và release candidate. |
-| Gemini thật | CHƯA CHẠY | Bước 5 kiểm thử mock. Key đã từng xuất hiện trong hội thoại phải được thu hồi và cấp mới trước staging. |
 
 ## Phạm vi commit đề xuất
 
-Commit giao diện gồm app/{ai_explanations,database,web}.py, app/static/css/soc-shell.css, app/static/js/soc-shell.js, app/templates/{ai_evaluation,ai_training,base,documents,ai_detection,gemini_intelligence,settings,threat_logs}.html, app/templates/layouts/{_sidebar,_topbar}.html và app/templates/components/_model_nav.html. Bốn route GET mới có admin_required. Phần xác minh gồm tools/verify_step5_browser.py, docs/STEP5_VALIDATION_REPORT.md và báo cáo này. Kiểm duyệt riêng hai thư mục ảnh step5, audit dataset và các bằng chứng cũ chưa track. Không gom toàn bộ docs vào commit. Giữ nguyên bản gốc cục bộ.
+Kiểm tra diff của nhánh được duyệt trước khi đóng gói. Chọn mã ứng dụng, cấu hình mẫu, kiểm thử và báo cáo đã rà soát. Dữ liệu, model, cơ sở dữ liệu và bằng chứng lịch sử nằm ngoài gói mã nguồn staging.
 
 Khi đã duyệt đúng danh sách, tạo commit local, kiểm tra `git diff --cached --name-status` trước khi commit. Tạo gói từ **SHA mới chứa Bước 4**, ghi SHA vào biên bản. HEAD nêu trên thiếu thay đổi working tree. Ví dụ từ PowerShell sau khi có commit:
 
@@ -99,7 +98,7 @@ install -d -m 0700 /etc/canhgacso-staging
 umask 077
 sed -e '/^SECRET_KEY=$/d' \
     -e 's@https://canhgacso.fun@https://staging.canhgacso.fun:8443@' \
-    -e 's/^AI_EXPLANATION_HOURLY_LIMIT=.*/AI_EXPLANATION_HOURLY_LIMIT=3/' deploy/ubuntu/env.example > "$E"
+    deploy/ubuntu/env.example > "$E"
 printf 'SECRET_KEY=' >> "$E"
 openssl rand -hex 32 >> "$E"
 sed -e 's@/home/deploy/apps/canhgacso@/srv/canhgacso-staging@g' \
@@ -151,17 +150,9 @@ nginx -c "$D/nginx.conf"
 
 Trên máy thử, ánh xạ staging.canhgacso.fun tới 127.0.0.1 trong hosts cục bộ, mở `ssh -N -L 127.0.0.1:8443:127.0.0.1:8443 deploy@180.93.127.208`. Dùng CA staging tin cậy để mở https://staging.canhgacso.fun:8443. Kiểm tra certificate/hostname và cookie phiên qua DevTools sau login (Secure, HttpOnly, SameSite=Lax); không xuất cookie hay mã MFA vào evidence. Để chuyển sang domain công khai cần xác nhận riêng cho DNS, ACL và certificate.
 
-## 5. Gemini và nghiệm thu ứng dụng
+## 5. Nghiệm thu ứng dụng
 
-Chạy trong shell root tương tác ở /srv/canhgacso-staging:
-
-```bash
-sudo -u cgs-stage .venv/bin/python tools/verify_gemini_live.py --native --prompt-key --choose-model
-```
-
-Nhập key mới ở prompt ẩn, chọn model văn bản từ discovery. Giữ report.json có probe và pipeline; discovery riêng chưa đủ để đạt. Nếu cả hai thành công, dùng sudoedit /etc/canhgacso-staging/service.env điền AI_EXPLANATION_PROVIDER=gemini-native, AI_EXPLANATION_MODEL đúng ID vừa thử và AI_EXPLANATION_API_KEY. Không bật shell tracing. Chỉ restart canhgacso-staging.service, bật giải thích trong Settings Admin. Kiểm tra trạng thái Local AI và Gemini riêng. Mock Bước 5 đã kiểm tra cache, quota, worker và timeout; cần ghi nhận Event ID, thời gian xử lý nền và trạng thái thực trên staging.
-
-Đăng nhập bằng Admin+MFA và User staging. Đối chiếu quyền, tải tệp công khai và hạn chế, nhật ký HTTP, nguồn quyết định và điểm LR. Đối chiếu các ca IPS với fixture vô hại của bộ pytest. Xem Overview, Logs, AI Detection, Gemini và Settings ở 1440/768/390px. Đo curl time_total qua TLS, lặp với tải thấp, ghi số mẫu, trung vị và đỉnh; lấy MemoryCurrent, MemoryPeak và CPUUsageNSec của unit staging. Ghi rõ SKIP nếu thiếu CA, key, model, quyền hoặc tài nguyên. Các ca chưa thực hiện giữ trạng thái CHƯA CHẠY.
+Đăng nhập bằng Admin+MFA và User staging. Đối chiếu quyền, tải tệp công khai và hạn chế, nhật ký HTTP, nguồn quyết định và điểm LR. Đối chiếu các ca IPS với fixture vô hại của bộ pytest. Xem Overview, Logs, AI Detection và Settings ở 1440/768/390px. Đo curl time_total qua TLS, lặp với tải thấp, ghi số mẫu, trung vị và đỉnh; lấy MemoryCurrent, MemoryPeak và CPUUsageNSec của unit staging. Ghi rõ SKIP nếu thiếu CA, model, quyền hoặc tài nguyên. Các ca chưa thực hiện giữ trạng thái CHƯA CHẠY.
 
 Kết quả nghiên cứu chính dùng strict holdout 20261118T094256Z_8c5825 (1.501 mẫu, 0 khóa giao); hai split lịch sử 20261116T153255Z_aba50a và 20261116T153450Z_e5b13b có 15 khóa canonical giao nhau mỗi split. Bảng số liệu và giới hạn tổng quát hóa ở báo cáo Bước 5.
 

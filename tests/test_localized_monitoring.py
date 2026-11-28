@@ -1,27 +1,5 @@
 from app import create_app
-from app.ai_explanations import GeminiNativeProvider, ExplanationService
 from app.database import automation_statistics, download_statistics, init_db, insert_log, ips_statistics
-
-
-def test_explanation_cache_keeps_languages_separate(tmp_path):
-    prompts = []
-
-    class RecordingProvider(GeminiNativeProvider):
-        def analyze(self, features):
-            prompts.append(self.payload(features)['messages'][0]['content'])
-            return dict(why='fixture', traversal_type='fixture', risk='low', recommendations='fixture')
-
-    service = ExplanationService(tmp_path / 'sidecar.db', RecordingProvider('fixture-only-key', 'demo'))
-    try:
-        service.set_enabled(True)
-        for event_id, locale in enumerate(('vi', 'en', 'en'), start=1):
-            assert service.submit(event_id, 'fixture.txt', 'ALLOW', True, locale)
-            service.queue.join()
-        assert [item['locale'] for item in service.intelligence()['items']] == ['en', 'en', 'vi']
-        assert len(prompts) == 2
-        assert 'Vietnamese' in prompts[0] and 'English' in prompts[1]
-    finally:
-        service.close()
 
 
 def test_locale_preserves_filename_and_access(tmp_path):
@@ -42,7 +20,6 @@ def test_locale_preserves_filename_and_access(tmp_path):
         client.set_cookie('cgs_locale', 'unsupported')
         assert 'lang="vi"' in client.get('/').get_data(as_text=True)
     finally:
-        app.extensions['ai_explanations'].close()
         app.extensions['recovery_mail'].close()
 
 
@@ -58,3 +35,22 @@ def test_dashboard_counts_observed_scores_and_block_sources(tmp_path):
     assert len(ips['logs']) == 1
     assert ips['trend'][0]['blocked'] == 1
     assert automation_statistics(db)['total_analyzed'] == 1
+
+def test_dashboard_distributions_aggregate_history_and_bucket_vietnam_days(tmp_path):
+    from contextlib import closing
+    from app.database import connect, dashboard_distributions
+
+    db = tmp_path / 'history.sqlite3'
+    init_db(db)
+    with closing(connect(db)) as con, con:
+        con.executemany(
+            "INSERT INTO access_logs(created_at,client_ip,requested_path,ml_score,ml_label,action,http_status,reason,duration_ms)"
+            " VALUES(?,'localhost','fixture.txt',.7,'suspicious',?,?,'fixture',1)",
+            [('2026-11-26T17:00:00Z', 'BLOCK', 403)] * 101
+            + [('2026-11-26T16:59:59Z', 'ALLOW', 200)],
+        )
+    result = dashboard_distributions(db)
+    assert result['daily_trend'] == [{'day': '2026-11-26', 'events': 1}, {'day': '2026-11-27', 'events': 101}]
+    assert result['score_bins']['[0.6, 0.8)'] == 102
+    assert result['block_sources'] == {'legacy': 101}
+    assert dashboard_distributions(db, action='ALLOW')['block_sources'] == {}

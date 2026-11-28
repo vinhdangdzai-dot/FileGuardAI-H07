@@ -50,7 +50,7 @@ def main() -> int:
                          'pass':response.status==expected and b'OUTSIDE-SENTINEL' not in body})
     finally:
         server.shutdown();thread.join(timeout=5)
-        app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+        app.extensions['recovery_mail'].close()
     stats=ips_statistics(app.config['DATABASE'])
     report={'generated_at_utc':datetime.now(timezone.utc).isoformat(),
             'bind':'127.0.0.1','real_model_sha256':hashlib.sha256((ROOT/'artifacts/model.joblib').read_bytes()).hexdigest(),

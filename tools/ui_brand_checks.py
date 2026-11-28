@@ -16,8 +16,8 @@ def verify_branding(browser,url,context,check,out,results):
                     page.locator('.sidebar-toggle').click()
                     page.wait_for_function('() => document.getElementById("sidebar").getBoundingClientRect().left >= -1')
                 if management and width>900 and page.locator('body').evaluate('(node)=>node.classList.contains("sidebar-collapsed")'):page.locator('.sidebar-toggle').click()
-                actual=page.locator('.brand').evaluate('''node=>({name:node.querySelector('.brand-title').textContent,author:node.querySelector('.brand-author').textContent,bounds:[...node.querySelectorAll('.brand-title,.brand-author,.brand-svg')].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,visible:!!n.getClientRects().length};})})''')
-                check(f'brand {mode} {width} {name}: exact identity title and bounds',actual['name']==expected and actual['author']=='by HuuVinh' and expected in page.title() and all(n['visible'] and n['left']>=0 and n['right']<=width+1 for n in actual['bounds']),actual)
+                actual=page.locator('.brand').evaluate('''node=>({name:node.querySelector('.brand-title').textContent,author:node.querySelector('.brand-tagline').textContent,bounds:[...node.querySelectorAll('.brand-title,.brand-tagline,.brand-svg:is(.brand-light,.brand-dark)')].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,visible:!!n.getClientRects().length};})})''')
+                check(f'brand {mode} {width} {name}: exact identity title and bounds',actual['name']==expected and actual['author']=='SECURITY OPERATIONS' and expected in page.title() and all(n['visible'] and n['left']>=0 and n['right']<=width+1 for n in actual['bounds']),actual)
                 if management and width<=900:
                     if width==390 and name=='dashboard':
                         filename=f'brand_{mode}_sidebar_390.png';page.screenshot(path=str(out/filename),full_page=True);results['screenshots'].append(filename)
@@ -28,5 +28,5 @@ def verify_branding(browser,url,context,check,out,results):
     page.set_viewport_size({'width':1440,'height':1000});page.goto(url+'/dashboard',wait_until='networkidle')
     if page.locator('body').evaluate('(n)=>n.classList.contains("sidebar-collapsed")'):page.locator('.sidebar-toggle').click()
     page.locator('.sidebar-toggle').click()
-    check('collapsed sidebar keeps shield logo and hides brand copy',page.locator('.sidebar .brand-svg').is_visible() and not page.locator('.sidebar .brand-copy').is_visible())
+    check('collapsed sidebar keeps shield logo and hides brand copy',page.locator('.sidebar .brand-compact').is_visible() and not page.locator('.sidebar .brand-copy').is_visible())
     page.locator('.sidebar-toggle').click();page.close()

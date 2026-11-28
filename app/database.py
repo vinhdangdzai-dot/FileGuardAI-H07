@@ -170,7 +170,7 @@ def insert_log(db_path, ip, path, score, ml_label, action, status, reason, durat
                                   decision_source, policy_code)
         con.executemany('INSERT INTO event_alert_codes VALUES (?,?,?)',
                         [(event_id, index, code) for index, code in enumerate(codes)])
-        # Same transaction: an alert is durable before any Gemini work is queued.
+        # Persist the alert in the same transaction as the access event.
         record_alert(con,event_id,ip,path,action,ml_label,
                      path_blocked=None if context is None else context['path_outcome']=='rejected')
         return event_id
@@ -202,7 +202,7 @@ def insert_analysis_event(db_path, ip, role, endpoint, path, indicators, score, 
 
 def automation_statistics(db_path):
     with closing(connect(db_path)) as db:
-        downloads=db.execute('SELECT COUNT(*) AS total, COUNT(ml_score) AS scored FROM access_logs').fetchone()
+        downloads=db.execute("SELECT COUNT(*) AS total, COUNT(ml_score) AS scored, COALESCE(SUM(ml_label='suspicious'),0) AS suspicious FROM access_logs").fetchone()
         api=dict(db.execute('''SELECT COUNT(*) AS api_total,
             COUNT(ml_score) AS api_scored,
             COALESCE(SUM(action='BLOCK'),0) AS api_blocked,
@@ -211,14 +211,37 @@ def automation_statistics(db_path):
             COALESCE(SUM(decision_source='ips_policy'),0) AS policy_blocks
             FROM analysis_events''').fetchone())
         recent=[dict(row) for row in db.execute('SELECT * FROM analysis_events ORDER BY julianday(created_at) DESC,id DESC LIMIT 50')]
-    return {'total_analyzed':downloads['scored']+api['api_scored'],'download_total':downloads['total'],**api,'recent':recent}
+    return {'total_analyzed':downloads['scored']+api['api_scored'],'download_total':downloads['total'],'ids_alerts':downloads['suspicious']+api['api_suspicious'],**api,'recent':recent}
+
+
+def dashboard_distributions(db_path, **filters):
+    """Aggregate the filtered SQLite history independently of the visible log table."""
+    where, params = where_clause(**filters)
+    logs = ' FROM access_logs '
+    with closing(connect(db_path)) as db, db:
+        db.execute('BEGIN')
+        trend = db.execute(
+            "SELECT date(created_at, '+7 hours') AS day, COUNT(*) AS events" + logs + where
+            + ' GROUP BY day HAVING day IS NOT NULL ORDER BY day DESC LIMIT 30', params).fetchall()
+        scores = db.execute(
+            'SELECT min(4, CAST(ml_score * 5 AS INTEGER)) AS bin, COUNT(*) AS events'
+            + logs + where + ' GROUP BY bin HAVING bin IS NOT NULL', params).fetchall()
+        sources = db.execute(
+            "SELECT COALESCE(s.source,'legacy') AS source, COUNT(*) AS events"
+            + logs + 'LEFT JOIN decision_sources s ON s.event_id=access_logs.id' + where
+            + " GROUP BY source, action HAVING action='BLOCK' ORDER BY source", params).fetchall()
+    score_counts = dict(scores)
+    labels = ('[0, 0.2)', '[0.2, 0.4)', '[0.4, 0.6)', '[0.6, 0.8)', '[0.8, 1]')
+    return {'daily_trend': [dict(row) for row in reversed(trend)],
+            'score_bins': {label: score_counts.get(index, 0) for index, label in enumerate(labels)},
+            'block_sources': dict(sources)}
 
 
 def download_statistics(db_path, **filters):
     where,params=where_clause(**filters)
     with closing(connect(db_path)) as db:
         row=db.execute('''SELECT
-            COALESCE(SUM(action='BLOCK' AND s.source='ips_policy'),0) AS path_blocks,
+            COALESCE(SUM(action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))),0) AS path_blocks,
             AVG(duration_ms) AS mean_duration_ms,
             COALESCE(SUM(CASE WHEN c.access_outcome='login_required' THEN 1 ELSE 0 END),0) AS login_required
             FROM access_logs l LEFT JOIN download_context c ON c.event_id=l.id

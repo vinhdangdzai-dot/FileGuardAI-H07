@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Đăng ký · CANH GÁC SỐ{% endblock %}
+{% extends 'base.html' %}{% block title %}{{localized_text('Đăng ký','Register')}} · CANH GÁC SỐ{% endblock %}
 {% block content %}<header class="page-heading"><div><span class="eyebrow">{{tr('TÀI KHOẢN')}}</span><h1>{{tr('Tạo tài khoản')}}</h1><p>{{tr('Tài khoản mới có quyền User. Dữ liệu quản trị và nhật ký bảo mật được bảo vệ riêng.')}}</p></div></header>
 <section class="panel account-panel">{% if error %}<p class="alert alert-danger" role="alert">{{error}}</p>{% endif %}
 <form method="post" data-navigation-form><input type="hidden" name="csrf_token" value="{{csrf_token()}}">

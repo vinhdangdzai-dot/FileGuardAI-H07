@@ -4,5 +4,7 @@
 <div class="stat-grid">
 {% for label,value,accent,symbol,detail in [('TỔNG REQUEST',counts.total,'','◈','Yêu cầu trong tập lọc'),('ALLOW',counts.allowed,'accent-green','✓','Đường dẫn được cho phép'),('BLOCK',counts.blocked,'accent-red','×','Vi phạm chính sách'),('MISS',missed,'accent-yellow','–','Tệp không tồn tại')] %}
 {{kpi_card(alert_label(label) if label != 'TỔNG REQUEST' else localized_text('Tổng yêu cầu','Total requests'),value,tr(detail),accent,symbol)}}{% endfor %}
+{{kpi_card(localized_text('IPS đã ngăn chặn','Blocked by IPS'),download_stats.path_blocks,localized_text('Theo bộ lọc nhật ký','Matching log filters'),'accent-red','⊣')}}
 {{kpi_card(tr('Tỷ lệ chặn'), ('%.1f%%'|format(100 * (counts.blocked or 0) / counts.total)) if counts.total else '—',tr('Trong tập lọc'))}}
+{{kpi_card(localized_text('IDS đánh dấu nghi vấn','Flagged by IDS'),counts.suspicious,localized_text('Theo bộ lọc nhật ký','Matching log filters'),'accent-yellow','!')}}
 {{kpi_card(tr('Thời gian xử lý trung bình'), ('%.2f ms'|format(download_stats.mean_duration_ms)) if download_stats.mean_duration_ms is not none else '—',tr('Thời gian xử lý tại ứng dụng'))}}</div>

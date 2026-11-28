@@ -16,9 +16,16 @@ if [[ -f "$APP_DIR/instance/events.sqlite3" ]]; then
     sqlite3 "$APP_DIR/instance/events.sqlite3" ".timeout 10000" ".backup '$BACKUP_DIR/events.sqlite3'"
     chown deploy:deploy "$BACKUP_DIR/events.sqlite3"; chmod 0600 "$BACKUP_DIR/events.sqlite3"
 fi
-for file in admin_password.hash auditor_password.hash mfa_keys.json ai_explanations.sqlite3; do
+for file in admin_password.hash auditor_password.hash mfa_keys.json; do
     [[ ! -f "$APP_DIR/instance/$file" ]] || install -o deploy -g deploy -m 0600 "$APP_DIR/instance/$file" "$BACKUP_DIR/$file"
 done
+# Preserve the retired analysis database if a previous release created it.
+legacy_db="$APP_DIR/instance/ai_explanations.sqlite3"
+if [[ -f "$legacy_db" ]]; then
+    sqlite3 "$legacy_db" ".timeout 10000" ".backup '$BACKUP_DIR/ai_explanations.sqlite3'"
+    chown deploy:deploy "$BACKUP_DIR/ai_explanations.sqlite3"
+    chmod 0600 "$BACKUP_DIR/ai_explanations.sqlite3"
+fi
 sudo -u deploy git -C "$APP_DIR" diff --quiet && sudo -u deploy git -C "$APP_DIR" diff --cached --quiet || {
     echo "Refusing update: VPS worktree has local tracked changes." >&2; exit 1;
 }

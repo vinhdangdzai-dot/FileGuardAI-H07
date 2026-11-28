@@ -35,7 +35,7 @@ def main():
                     'FILES_ROOT':files,'DATABASE':runtime['root']/'events.sqlite3','ADMIN_PASSWORD':password})
     server=make_server('127.0.0.1',0,app,threaded=True);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     base='http://127.0.0.1:'+str(server.server_port);cookie=''
-    result={'transport':'localhost TCP','lr_model':'artifacts/model.joblib (read only)','gemini':'offline; no external API calls',
+    result={'transport':'localhost TCP','lr_model':'artifacts/model.joblib (read only)','analysis':'local Logistic Regression',
             'checks':[],'downloads':[],'screenshots':[],'browser_errors':[],'static_errors':[]}
     def check(name,passed,actual=None):result['checks'].append({'name':name,'result':'PASS' if passed else 'FAIL','actual':actual})
     def fetch(path,form=None):
@@ -120,7 +120,7 @@ def main():
         check('Scope verification completed',False,'Diagnostic text omitted to protect fixture credentials and TOTP')
     finally:
         server.shutdown();server.server_close();thread.join(timeout=5)
-        app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+        app.extensions['recovery_mail'].close()
         result['protected_unchanged']={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest()==value for p,value in before.items()}
         result['passed']=sum(r['result']=='PASS' for r in result['checks']);result['failed']=sum(r['result']=='FAIL' for r in result['checks'])
         (out/'results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

@@ -30,7 +30,7 @@ def main(browser_path, matrix=False):
     checks, errors = [], []
     routes = {
         'public': '/', 'overview': '/dashboard', 'logs': '/dashboard/threat-logs',
-        'ids': '/dashboard/ai-detection', 'gemini': '/dashboard/gemini-intelligence',
+        'ids': '/dashboard/ai-detection',
         'documents': '/admin/documents', 'evaluation': '/dashboard/ai-evaluation',
         'training': '/dashboard/ai-training', 'settings': '/admin/settings',
         'alerts': '/dashboard/alerts', 'ips': '/admin/ips', 'accounts': '/admin/accounts',
@@ -86,7 +86,7 @@ def main(browser_path, matrix=False):
                                            'pass': response.status == 200 and not overflow and charts
                                            and page.locator('html').get_attribute('lang') == locale
                                            and (not matrix or page.locator('html').get_attribute('data-bs-theme') == theme)})
-                            if not matrix or (width == 1440 and name in {'public','overview','gemini'}):
+                            if not matrix or (width == 1440 and name in {'public','overview'}):
                                 page.screenshot(path=out / f'{prefix}{name}-{width}.png', full_page=True)
                 page.goto(origin + '/dashboard/threat-logs')
                 page.locator('#q').fill('chuong1.pdf')
@@ -104,7 +104,6 @@ def main(browser_path, matrix=False):
                 server.shutdown()
                 worker.join()
                 app.extensions['recovery_mail'].close()
-                app.extensions['ai_explanations'].close()
     finally:
         (out / 'results.json').write_text(json.dumps({'checks': checks, 'errors': errors}, indent=2), encoding='utf-8')
         print(out.relative_to(ROOT))

@@ -27,7 +27,7 @@ if [[ ! -e "$ENV_FILE" ]]; then
     secret=$("$APP_DIR/.venv/bin/python" -c 'import secrets; print(secrets.token_hex(32))')
     sed -i "s/^SECRET_KEY=.*/SECRET_KEY=$secret/" "$ENV_FILE"
     unset secret
-    echo "Created $ENV_FILE. Review optional SMTP/Gemini settings before production."
+    echo "Created $ENV_FILE. Review optional SMTP settings before production."
 else
     echo "Preserving existing $ENV_FILE."
 fi

@@ -32,7 +32,7 @@ def lab(tmp_path):
     instant = [1800000001.0]
     app.extensions['mfa'].clock = lambda: instant[0]
     yield app, app.test_client(), cfg, instant
-    app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+    app.extensions['recovery_mail'].close()
 
 
 def csrf(client, path='/login'):
@@ -207,7 +207,7 @@ def test_keyring_aad_tamper_and_missing_key_do_not_generate_replacement(lab):
     backup.rename(path)
     restarted = create_app(cfg)
     assert read_hash(restarted.config['ADMIN_HASH_FILE']) == read_hash(app.config['ADMIN_HASH_FILE'])
-    restarted.extensions['recovery_mail'].close();restarted.extensions['ai_explanations'].close()
+    restarted.extensions['recovery_mail'].close()
 
 
 def test_local_recovery_requires_admin_password_and_forces_enrollment(lab):
@@ -268,7 +268,7 @@ def test_legacy_file_upgrades_after_verification_without_password_reset(tmp_path
     assert read_hash(path).startswith('$argon2id$') and check_password_hash(read_hash(path),PASSWORD)
     assert any(p.read_text(encoding='utf-8').strip()==original for p in (tmp_path/'credential_history').iterdir())
     assert client.get('/dashboard').status_code==302
-    app.extensions['recovery_mail'].close();app.extensions['ai_explanations'].close()
+    app.extensions['recovery_mail'].close()
 
 
 def test_database_rehash_race_does_not_authenticate_old_password(lab,monkeypatch):
@@ -307,7 +307,7 @@ def test_secret_key_rotation_does_not_destroy_totp_key_or_credentials(lab):
     assert other.get('/dashboard').status_code==302
     assert finish(other,codes[0]).status_code==302
     assert restarted.extensions['mfa'].keys.decrypt('legacy:admin',query(app,'SELECT seed_cipher FROM auth_mfa')[0][0])==secret
-    restarted.extensions['recovery_mail'].close();restarted.extensions['ai_explanations'].close()
+    restarted.extensions['recovery_mail'].close()
 
 
 def test_additive_v1_migration_keeps_old_hash_and_logs(tmp_path):

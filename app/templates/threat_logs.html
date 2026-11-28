@@ -1,15 +1,43 @@
-{% extends 'base.html' %}{% block title %}Threat Logs · CANH GÁC SỐ{% endblock %}
+{% extends 'base.html' %}{% block title %}{{localized_text('Nhật ký bảo mật','Threat Logs')}} · CANH GÁC SỐ{% endblock %}
 {% from 'components/_empty_state.html' import empty_state %}
 {% block content %}
-<header class="page-heading"><div><span class="eyebrow">{{localized_text('SOC / NHẬT KÝ BẢO MẬT','SOC / THREAT LOGS')}}</span><h1>{{tr('Nhật ký mối đe dọa')}}</h1><p>{{tr('Phân trang trực tiếp trên SQLite; tìm kiếm và bộ lọc đều dùng truy vấn tham số hóa.')}}</p></div><span class="heading-tag">{{logs.total}} EVENTS</span></header>
+<header class="page-heading"><div><span class="eyebrow">{{localized_text('SOC / NHẬT KÝ BẢO MẬT','SOC / THREAT LOGS')}}</span><h1>{{tr('Nhật ký mối đe dọa')}}</h1><p>{{tr('Phân trang trực tiếp trên SQLite; tìm kiếm và bộ lọc đều dùng truy vấn tham số hóa.')}}</p></div><span class="heading-tag">{{logs.total}} {{localized_text("SỰ KIỆN","EVENTS")}}</span></header>
 <section class="panel mb-4"><form method="get" action="{{url_for('threat_logs')}}" data-navigation-form><div class="filter-grid">
-<div><label class="form-label" for="q">{{tr('Đường dẫn hoặc IP')}}</label><input class="form-control" id="q" name="q" value="{{logs.query}}" maxlength="500" placeholder="Tìm kiếm…"></div>
+<div><label class="form-label" for="q">{{tr('Đường dẫn hoặc IP')}}</label><input class="form-control" id="q" name="q" value="{{logs.query}}" maxlength="500" placeholder="{{localized_text('Tìm kiếm…','Search…')}}"></div>
 <div><label class="form-label" for="action">{{tr('Quyết định')}}</label><select class="form-select" id="action" name="action"><option value="">{{tr('Tất cả')}}</option>{% for value in ['ALLOW','BLOCK','MISS'] %}<option value="{{value}}" {{'selected' if logs.action==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="ml_label">{{tr('Nhãn IDS')}}</label><select class="form-select" id="ml_label" name="ml_label"><option value="">{{tr('Tất cả')}}</option>{% for value in ['benign','suspicious','unavailable','error','skipped'] %}<option value="{{value}}" {{'selected' if logs.ml_label==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="source">{{tr('Nguồn quyết định')}}</label><select class="form-select" id="source" name="source"><option value="">{{tr('Tất cả')}}</option>{% for value in sources %}<option value="{{value}}" {{'selected' if logs.source==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="per_page">{{tr('Dòng / trang')}}</label><select class="form-select" id="per_page" name="per_page">{% for value in [25,50,100] %}<option value="{{value}}" {{'selected' if logs.per_page==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div></div>
-<div class="filter-actions"><button class="btn btn-primary">{{tr('Áp dụng bộ lọc')}}</button><a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a></div></form></section>
-<section class="panel"><div class="panel-header"><h2 class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2><span class="panel-caption">{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}}</span></div><div class="table-responsive"><table class="table logs-table"><thead><tr><th>{{localized_text('Giờ Việt Nam','Vietnam Time')}}</th><th>{{localized_text('Sự kiện','Event')}}</th><th>IP</th><th>{{tr('Đường dẫn')}}</th><th>IDS</th><th>{{tr('Quyết định')}}</th><th>{{tr('Nguồn')}}</th><th>HTTP</th><th>{{tr('Tổng ms')}}</th></tr></thead><tbody>
-{% for e in logs.items %}<tr><td class="time-cell">{{vietnam_format(e.created_at)}}</td><td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td><td class="path-cell">{{e.client_ip}}</td><td class="path-cell">{{e.requested_path}}</td><td class="score-cell">{{alert_label(e.ml_label)}} · {{'%.3f'|format(e.ml_score) if e.ml_score is not none else 'N/A'}}</td><td><span class="status {{e.action|lower}}">{{alert_label(e.action)}}</span></td><td>{{alert_label(e.decision_source or 'unavailable')}}</td><td>{{e.http_status}}{% for code in e.alert_codes %}{% set alert = alert_message(code) %} <span class="status {{alert.tone}}" title="{{alert.title}}">{{code}}</span>{% endfor %}</td><td>{{'%.3f'|format(e.total_ms) if e.total_ms is not none else 'N/A'}}</td></tr>{% else %}{{empty_state('Chưa có nhật ký phù hợp','Thử thay đổi từ khóa hoặc bộ lọc.',9,'≡')}}{% endfor %}</tbody></table></div>
-<nav class="soc-pagination" aria-label="Phân trang nhật ký">{% if logs.page>1 %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page-1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('← Trang trước')}}</a>{% endif %}<span>{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}} · {{logs.total}} {{localized_text('bản ghi','records')}}</span>{% if logs.page<logs.pages %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page+1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('Trang sau →')}}</a>{% endif %}</nav></section>
+<div class="filter-actions"><button class="btn btn-primary">{{tr('Áp dụng bộ lọc')}}</button><a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a></div></form>
+<form method="post" action="{{url_for('export_logs')}}" class="mt-2">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+  <input type="hidden" name="scope" value="threat_logs">
+  {% for name,value in [('query',logs.query),('action',logs.action),('ml_label',logs.ml_label),('source',logs.source)] %}<input type="hidden" name="{{name}}" value="{{value}}">{% endfor %}
+  <button class="btn btn-outline-secondary btn-sm">{{localized_text('Xuất tối đa 500 kết quả CSV','Export up to 500 CSV results')}}</button>
+</form></section>
+<section class="panel"><div class="panel-header"><h2 class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2><span class="panel-caption">{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}}</span></div><div class="table-responsive" tabindex="0"><table class="table logs-table"><thead><tr><th>{{localized_text('Giờ Việt Nam','Vietnam Time')}}</th><th>{{localized_text('Sự kiện','Event')}}</th><th>IP</th><th>{{tr('Đường dẫn')}}</th><th>IDS</th><th>{{tr('Quyết định')}}</th><th>{{tr('Nguồn')}}</th><th>HTTP</th><th>{{tr('Tổng ms')}}</th><th>{{localized_text('Lý do','Reason')}}</th><th>{{localized_text('Chi tiết','Details')}}</th></tr></thead><tbody>
+{% for e in logs.items %}<tr><td class="time-cell">{{vietnam_format(e.created_at)}}</td><td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td><td class="path-cell">{{e.client_ip}}</td><td class="path-cell"><details>
+<summary><span class="log-path-preview">{{e.requested_path}}</span></summary>
+<code class="log-path-full" data-copy-value>{{e.requested_path}}</code>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-copy-path data-copied="{{localized_text('Đã sao chép','Copied')}}">{{localized_text('Sao chép','Copy')}}</button>
+</details></td><td class="score-cell">{{alert_label(e.ml_label)}} · {{'%.3f'|format(e.ml_score) if e.ml_score is not none else 'N/A'}}</td><td><span class="status {{e.action|lower}}">{{alert_label(e.action)}}</span></td><td>{{alert_label(e.decision_source or 'unavailable')}}</td><td>{{e.http_status}}{% for code in e.alert_codes %}{% set alert = alert_message(code) %} <span class="status {{alert.tone}}" title="{{alert.title}}">{{code}}</span>{% endfor %}</td><td>{{'%.3f'|format(e.total_ms) if e.total_ms is not none else 'N/A'}}</td><td class="log-reason">{{e.reason}}</td><td>
+<button class="btn btn-outline-primary btn-sm" type="button" data-event-preview data-event-url="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}} · {{localized_text('Xem','View')}}</button>
+</td></tr>{% else %}{{empty_state('Chưa có nhật ký phù hợp','Thử thay đổi từ khóa hoặc bộ lọc.',11,'≡')}}{% endfor %}</tbody></table></div>
+<nav class="soc-pagination" aria-label="{{localized_text('Phân trang nhật ký','Log pagination')}}">{% if logs.page>1 %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page-1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('← Trang trước')}}</a>{% endif %}<span>{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}} · {{logs.total}} {{localized_text('bản ghi','records')}}</span>{% if logs.page<logs.pages %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page+1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('Trang sau →')}}</a>{% endif %}</nav></section>
+<dialog class="event-drawer" id="event-drawer" aria-labelledby="event-drawer-title">
+  <form method="dialog"><button class="btn btn-outline-secondary btn-sm">{{localized_text('Đóng','Close')}}</button></form>
+  <h2 id="event-drawer-title" class="mt-3">{{localized_text('Chi tiết sự kiện','Event details')}}</h2>
+  <dl>
+    <dt>{{localized_text('Giờ Việt Nam','Vietnam Time')}}</dt><dd data-detail="time"></dd>
+    <dt>IP</dt><dd data-detail="ip"></dd>
+    <dt>{{tr('Đường dẫn')}}</dt><dd><pre data-detail="path"></pre></dd>
+    <dt>IDS</dt><dd data-detail="ids"></dd>
+    <dt>{{tr('Quyết định')}}</dt><dd data-detail="action"></dd>
+    <dt>{{tr('Nguồn')}}</dt><dd data-detail="source"></dd>
+    <dt>HTTP</dt><dd data-detail="http"></dd>
+    <dt>{{localized_text('Lý do','Reason')}}</dt><dd data-detail="reason"></dd>
+  </dl>
+  <a class="btn btn-primary" data-detail-link>{{localized_text('Mở hồ sơ sự kiện','Open full event')}}</a>
+</dialog>
 {% endblock %}
+{% block scripts %}<script defer src="{{url_for('static',filename='js/threat-logs.js')}}"></script>{% endblock %}

@@ -4,10 +4,22 @@ from contextlib import closing
 from unittest.mock import Mock
 import pytest
 from app import create_app
-from tests.auth_support import login
-from app.ai_explanations import ProviderError
+from tests.auth_support import login, csrf as token
+from app.passwords import password_hash
 from app.database import insert_log,init_db
-from tests.test_ai_explanations import app_fixture,Provider,wait,token
+
+
+
+def app_fixture(tmp_path):
+    public=tmp_path/'public'
+    public.mkdir()
+    (public/'ok.txt').write_bytes(b'PUBLIC')
+    app=create_app({'TESTING':True,'CSRF_ENABLED':True,'FILES_ROOT':public,
+                    'DATABASE':tmp_path/'logs.sqlite3',
+                    'AUDITOR_PASSWORD_HASH':password_hash('auditor-fixture-only')})
+    client=app.test_client()
+    login(client)
+    return app,client
 
 
 def query(app,sql):
@@ -41,19 +53,6 @@ def test_ml_false_positive_and_false_negative_do_not_change_policy(tmp_path,monk
     assert response.status_code==status
     assert query(app,'SELECT priority FROM alerts')==[(priority,)]
     if status==200:assert response.data==b'PUBLIC'
-
-
-@pytest.mark.parametrize('error',['network','timeout','quota','authentication','invalid_response'])
-def test_gemini_failure_does_not_delay_or_remove_alert(tmp_path,error):
-    app,client=app_fixture(tmp_path,Provider(ProviderError(error)))
-    service=app.extensions['ai_explanations'];service.set_enabled(True)
-    try:
-        assert client.get('/download?path=../secret').status_code==403
-        assert query(app,'SELECT priority FROM alerts')==[('high',)]
-        wait(service)
-        assert service.snapshot()['rows'][0]['status']==error
-        assert query(app,'SELECT action,http_status FROM access_logs')==[('BLOCK',403)]
-    finally:service.close()
 
 
 def test_workflow_filters_settings_csrf_and_audit(tmp_path):

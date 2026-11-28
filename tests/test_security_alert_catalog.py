@@ -16,7 +16,6 @@ def app(tmp_path):
     for code in (403, 404, 429, 500, 503):
         app.add_url_rule(f'/fixture/{code}', f'fixture_{code}', lambda code=code: abort(code))
     yield app
-    app.extensions['ai_explanations'].close()
     app.extensions['recovery_mail'].close()
 
 
@@ -87,12 +86,62 @@ def test_missing_file_page_exposes_only_a_reference(app):
     assert str(app.config['FILES_ROOT']) not in body
 
 
-def test_gemini_without_provider_describes_unavailability(app):
+def test_local_startup_without_external_worker(app, tmp_path):
     client = app.test_client()
     login(client)
-    client.set_cookie('cgs_locale', 'en')
-    response = client.get('/dashboard/gemini-intelligence')
-    body = response.get_data(as_text=True)
+    assert client.get('/dashboard').status_code == 200
+    assert client.get('/dashboard/gemini-intelligence').status_code == 404
+    assert client.post('/dashboard/ai-analysis/settings').status_code == 404
+    assert 'ai_explanations' not in app.extensions
+    assert not (tmp_path / 'ai_explanations.sqlite3').exists()
+
+def test_threat_logs_preview_and_filtered_csv(app):
+    from auth_support import csrf
+
+    db = app.config['DATABASE']
+    one = insert_log(db, '127.0.0.1', 'matching <file>.txt', .2, 'benign', 'BLOCK', 403,
+                     'The policy recorded <metadata>.', 1, decision_source='ips_policy')
+    insert_log(db, '127.0.0.1', 'other.txt', .1, 'benign', 'ALLOW', 200,
+               'Allowed', 1, decision_source='path_policy')
+    client = app.test_client()
+    assert client.get('/dashboard/threat-logs?q=matching').status_code in (302, 403)
+    login(client)
+    url = '/dashboard/threat-logs?q=matching'
+    page = client.get(url).get_data(as_text=True)
+    assert 'matching &lt;file&gt;.txt' in page and 'recorded &lt;metadata&gt;' in page
+    assert f'data-event-url="/dashboard/events/{one}"' in page and 'id="event-drawer"' in page
+    assert 'other.txt' not in page
+    response = client.post('/dashboard/logs/export', data={
+        'csrf_token': csrf(client, url), 'scope': 'threat_logs', 'query': 'matching',
+        'action': 'BLOCK', 'source': 'ips_policy',
+    })
     assert response.status_code == 200
-    assert 'Gemini analysis is currently unavailable.' in body
-    assert 'Intrusion detection and prevention remain operational.' not in body
+    assert b'matching <file>.txt' in response.data and b'other.txt' not in response.data
+
+def test_local_download_and_model_startup_without_outbound_network(tmp_path, monkeypatch):
+    import os
+    import socket
+
+    for name in list(os.environ):
+        if name.startswith('AI_EXPLANATION_') or name in {'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENAI_API_KEY'}:
+            monkeypatch.delenv(name)
+    attempts = []
+
+    def deny_connect(_socket, address):
+        attempts.append(address)
+        raise AssertionError('Unexpected outbound network connection')
+
+    monkeypatch.setattr(socket.socket, 'connect', deny_connect)
+    files = tmp_path / 'files'
+    files.mkdir()
+    (files / 'local.txt').write_bytes(b'local fixture')
+    app = create_app({'TESTING': True, 'DATABASE': tmp_path / 'events.sqlite3', 'FILES_ROOT': files,
+                      'ACCOUNT_SMTP_HOST': ''})
+    try:
+        client = app.test_client()
+        assert client.get('/health').get_json()['model_status'] in {'ready', 'unavailable'}
+        response = client.get('/download', query_string={'path': 'local.txt'})
+        assert response.status_code == 200 and response.data == b'local fixture'
+        assert not attempts
+    finally:
+        app.extensions['recovery_mail'].close()

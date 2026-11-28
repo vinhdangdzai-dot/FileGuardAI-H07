@@ -48,9 +48,7 @@ def main():
                  ROOT/'docs/evaluations/20261116T154448Z_7a27a7/improved_model.joblib', ROOT/'instance/events.sqlite3']
     before = {str(path.relative_to(ROOT)):sha256(path) for path in protected if path.is_file()}
     password = secrets.token_hex(24)
-    from tools.ui_ai_analysis_checks import FixtureProvider
-    ai_provider = FixtureProvider()
-    app = create_app({'AI_EXPLANATION_ADAPTER':ai_provider,'FILES_ROOT':public, 'DATABASE':runtime['root']/'ui.sqlite3', 'ADMIN_HASH_FILE':runtime['root']/'admin_password.hash', 'AUDITOR_HASH_FILE':runtime['root']/'auditor_password.hash', 'ADMIN_PASSWORD':password})
+    app = create_app({'FILES_ROOT':public, 'DATABASE':runtime['root']/'ui.sqlite3', 'ADMIN_HASH_FILE':runtime['root']/'admin_password.hash', 'AUDITOR_HASH_FILE':runtime['root']/'auditor_password.hash', 'ADMIN_PASSWORD':password})
     server = make_server('127.0.0.1', 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -276,8 +274,6 @@ def main():
             verify_text_sizes(browser,url,context,check,out,results)
             from tools.ui_brand_checks import verify_branding
             verify_branding(browser,url,context,check,out,results)
-            from tools.ui_ai_analysis_checks import verify_ai_analysis
-            verify_ai_analysis(browser,url,context,check,out,results,app.extensions['ai_explanations'],ai_provider)
             from tools.ui_password_checks import verify_password_change
             verify_password_change(browser,url,context,check,out,results,password)
             check('no JavaScript runtime errors',not results['browser_errors'],results['browser_errors'])
@@ -288,7 +284,6 @@ def main():
         check('browser suite completed',False,str(error))
     finally:
         ai_provider.release.set()
-        app.extensions['ai_explanations'].close()
         server.shutdown()
         server.server_close()
         thread.join(timeout=10)

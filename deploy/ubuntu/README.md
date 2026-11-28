@@ -1,5 +1,7 @@
 # Triển khai Ubuntu 24.04 — CANH GÁC SỐ
 
+Đối với bản phát hành h07/ui-redesign-no-gemini, dùng [runbook riêng](../../docs/RELEASE_NO_GEMINI_VPS.md).
+
 Kiến trúc: Internet → Nginx HTTPS → Gunicorn `127.0.0.1:8000` → Flask → SQLite/model cục bộ. Gunicorn chạy bằng `deploy`, không chạy root và không mở port 8000 ra Internet.
 
 ## 1. Artifact chính thức

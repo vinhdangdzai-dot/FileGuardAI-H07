@@ -2,7 +2,7 @@
 import hashlib
 import json
 from time import time as clock
-from .ai_explanations import safe_features
+from .path_indicators import safe_features
 
 DDL = '''
 CREATE TABLE IF NOT EXISTS alerts (

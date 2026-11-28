@@ -75,10 +75,11 @@ def test_dashboard_charts_match_filtered_actual_rows_and_escape(ui):
     html = client.get('/dashboard?action=BLOCK').get_data(as_text=True)
     page = Page(html)
     assert json.loads(page.json_nodes['chart-data']) == {'allowed':0,'blocked':1,'missed':0}
-    assert len(json.loads(page.json_nodes['trend-data'])) == 1
+    trend = json.loads(page.json_nodes['trend-data'])
+    assert len(trend) == 1 and trend[0]['events'] == 1
     assert payload not in html and '&lt;/script&gt;' in html
     assert 'status block' in html and 'id="sidebar"' in html
-    assert 'không phải toàn bộ lịch sử' in html
+    assert 'Tối đa 30 ngày có yêu cầu gần nhất trong bộ lọc.' in html
     export = [attrs for tag,attrs in page.tags if tag=='form' and attrs.get('action')=='/dashboard/logs/export']
     assert len(export)==1 and export[0]['method']=='post'
     assert any(tag=='input' and attrs.get('name')=='csrf_token' and attrs.get('value') for tag,attrs in page.tags)

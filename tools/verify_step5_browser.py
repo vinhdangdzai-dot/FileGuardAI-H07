@@ -54,6 +54,7 @@ def main(browser_path, matrix=False):
                 page.on('response', lambda response: errors.append(f'{response.status} {urlsplit(response.url).path}') if response.status >= 400 else None)
                 page.goto(origin + '/login')
                 page.screenshot(path=out / 'login-1440.png')
+                page.locator('#username').fill('admin')
                 page.locator('input[name=password]').fill(password)
                 page.locator('form[data-navigation-form] button[type=submit]').click()
                 complete_browser(page)

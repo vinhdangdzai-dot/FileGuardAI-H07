@@ -32,7 +32,7 @@ def token(client,path='/login'):
 
 
 def login(client,password=OLD,role='admin'):
-    response=client.post('/login',data={'csrf_token':token(client),'password':password,'role':role})
+    response=client.post('/login',data={'username': role, 'csrf_token':token(client),'password':password,'role':role})
     return complete_mfa(client,response)
 
 
@@ -55,7 +55,7 @@ def test_hash_and_password_survive_repeated_factories_and_stable_secret_sessions
     assert first.config['BOOTSTRAP_PASSWORD'] is None and 'ADMIN_PASSWORD' not in first.config
 
 
-def test_success_revokes_other_workers_and_cli_changes_survive_restart(config,caplog):
+def test_success_revokes_other_workers_and_ignores_stale_bootstrap_files(config,caplog):
     a=create_app(config);b=create_app(config);one=a.test_client();two=b.test_client()
     login(one);login(two)
     stale=two.get_cookie('session').value
@@ -69,8 +69,9 @@ def test_success_revokes_other_workers_and_cli_changes_survive_restart(config,ca
     assert client.get('/dashboard').status_code==200
     from tools.manage_credentials import store_password
     store_password('cli-fixture-password-741',config['ADMIN_HASH_FILE'])
-    assert client.get('/dashboard').status_code==302
-    assert login(client,'cli-fixture-password-741').status_code==302
+    assert client.get('/dashboard').status_code==200
+    assert login(restarted.test_client(),'cli-fixture-password-741').status_code==200
+    assert login(restarted.test_client(),NEW).status_code==302
     with sqlite3.connect(config['DATABASE']) as db:
         events=repr(db.execute('SELECT * FROM security_events').fetchall())
     assert 'password_change_success' in events
@@ -91,14 +92,16 @@ def test_invalid_change_keeps_original_hash_and_no_secret_reflection(config,curr
         assert secret not in text and secret not in caplog.text
     assert client.get('/dashboard').status_code==200
     with sqlite3.connect(config['DATABASE']) as db:
-        assert db.execute("SELECT COUNT(*) FROM security_events WHERE event='password_change_failed'").fetchone()[0]==1
+        assert db.execute("SELECT COUNT(*) FROM security_events WHERE event LIKE 'account_password_change_failed:%'").fetchone()[0]==1
 
 
 def test_write_failure_preserves_old_hash_login_and_sessions(config):
     app=create_app(config);client=app.test_client();login(client)
     path=Path(config['ADMIN_HASH_FILE']);before=path.read_bytes()
-    with patch('app.credential_store.os.replace',side_effect=PermissionError('fixture denied')):
-        assert change(client).status_code==503
+    with sqlite3.connect(config['DATABASE']) as db:
+        db.execute("""CREATE TRIGGER deny_password_write BEFORE UPDATE OF password_hash ON auth_users
+                      BEGIN SELECT RAISE(ABORT,'fixture denied'); END""")
+    assert change(client).status_code==503
     assert path.read_bytes()==before and not list(path.parent.glob('.credential-*.tmp'))
     assert client.get('/dashboard').status_code==200
     assert login(app.test_client()).status_code==302
@@ -107,22 +110,18 @@ def test_write_failure_preserves_old_hash_login_and_sessions(config):
 def test_audit_unavailable_before_mutation_keeps_old_hash(config):
     app=create_app(config);client=app.test_client();login(client)
     before=Path(config['ADMIN_HASH_FILE']).read_bytes()
-    with patch('app.web.insert_security_event',side_effect=sqlite3.OperationalError('fixture audit unavailable')):
+    with patch('app.account_store.audit',side_effect=sqlite3.OperationalError('fixture audit unavailable')):
         assert change(client).status_code==503
     assert Path(config['ADMIN_HASH_FILE']).read_bytes()==before
 
 
-def test_success_audit_outage_does_not_falsely_report_old_password_active(config,caplog):
-    from app.web import insert_security_event
+def test_success_audit_outage_rolls_back_password_and_revocation(config):
     app=create_app(config);client=app.test_client();login(client)
-    def audit(*args):
-        if args[-1]=='password_change_success':raise sqlite3.OperationalError('fixture outage after commit')
-        return insert_security_event(*args)
-    with patch('app.web.insert_security_event',side_effect=audit):
-        assert change(client).status_code==302
-    assert check_password_hash(read_hash(config['ADMIN_HASH_FILE']),NEW)
-    assert client.get('/dashboard').status_code==302
-    assert OLD not in caplog.text and NEW not in caplog.text
+    with patch('app.account_store.audit',side_effect=sqlite3.OperationalError('fixture audit unavailable')):
+        assert change(client).status_code==503
+    assert client.get('/dashboard').status_code==200
+    assert login(app.test_client(),OLD).status_code==302
+    assert login(app.test_client(),NEW).status_code==200
 
 
 @pytest.mark.parametrize('length',[6,8,12,128])
@@ -145,8 +144,8 @@ def test_change_csrf_permissions_and_missing_version_fail_closed(config):
     assert client.get('/account/password').status_code==302
     assert client.post('/account/password',data={'csrf_token':token(client)}).status_code==302
     login(client,role='auditor',password='auditor-fixture-118')
-    assert client.get('/account/password').status_code==403
-    assert client.post('/account/password',data={'csrf_token':token(client,'/')}).status_code==403
+    assert client.get('/account/password').status_code==200
+    assert client.post('/account/password',data={'csrf_token':'invalid'}).status_code==403
     login(client)
     assert client.post('/account/password',data={'current_password':OLD,'new_password':NEW}).status_code==403
     with client.session_transaction() as session:session.pop('_credential_version')

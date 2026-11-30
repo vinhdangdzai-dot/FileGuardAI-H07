@@ -123,15 +123,16 @@ def main():
             shot('03_login_desktop')
             no_overflow('login desktop no document overflow')
             check('login CSRF present', bool(page.locator('form input[name=csrf_token]').input_value()))
-            measured=contrast(['.login-panel .form-label','.login-panel>p','.login-panel #password-help','.login-visual>p','.password-toggle'])
+            measured=contrast(['.login-panel .form-label','.login-panel #password-help','.login-visual>p','.password-toggle'])
             check('critical login text contrast at least 4.5 to 1',all(value['ratio']>=4.5 for value in measured),measured)
-            check('presentation login labels and descriptions enlarged',measured[0]['font_px']>=15 and measured[1]['font_px']>=16 and measured[2]['font_px']>=14,measured[:3])
+            check('presentation login labels and descriptions enlarged',measured[0]['font_px']>=15 and measured[1]['font_px']>=14,measured[:3])
             page.locator('#pw').fill('visibility-fixture-only')
             page.locator('#password-toggle').focus()
             page.keyboard.press('Space')
             check('keyboard reveals password without submitting',page.locator('#pw').get_attribute('type')=='text' and page.locator('#password-toggle').get_attribute('aria-pressed')=='true' and page.url.endswith('/login'))
             page.keyboard.press('Enter')
             check('keyboard hides password and preserves value',page.locator('#pw').get_attribute('type')=='password' and page.locator('#pw').input_value()=='visibility-fixture-only')
+            page.locator('#username').fill('admin')
             page.locator('#pw').fill('wrong-fixture-password')
             # Observe after ui.js's submit handler, without blocking or mocking
             # navigation/response. Record no input values or credentials.
@@ -147,6 +148,7 @@ def main():
             check('real login submit shows loading on submit, not reveal',bool(loading_states) and loading_states[0]['busy']=='true' and 'Đang xác thực' in loading_states[0]['label'] and loading_states[0]['revealBusy'] is None,loading_states)
             check('failed login is clear and generic',info.value.status==200 and 'Đăng nhập không thành công' in page.locator('[role=alert]').inner_text() and 'wrong-fixture-password' not in page.content() and 'Traceback' not in page.content())
             shot('login_error_desktop')
+            page.locator('#username').fill('admin')
             page.locator('#pw').fill(password)
             page.locator('.login-panel button[type=submit]').click()
             from tools.mfa_fixture import complete_browser

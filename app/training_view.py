@@ -51,17 +51,23 @@ def dataset_page(rows, args):
         raise ValueError('Invalid pagination') from None
     if page < 1 or per_page not in {50, 100} or len(query) > 500:
         raise ValueError('Invalid pagination or search')
-    if label not in {'', '0', '1'} or (family and family not in {r['family'] for r in rows}):
-        raise ValueError('Invalid dataset filter')
-    selected = [(i, r) for i, r in enumerate(rows, 1)
-                if (not query or query.casefold() in r['path'].casefold())
-                and (not label or label == r['label']) and (not family or family == r['family'])]
+    selected = dataset_selection(rows, query, label, family)
     pages = max(1, math.ceil(len(selected) / per_page))
     page = min(page, pages)
     start = (page - 1) * per_page
     return {'items': [{'index': i, **r} for i, r in selected[start:start + per_page]],
             'total': len(selected), 'page': page, 'pages': pages, 'per_page': per_page,
             'q': query, 'label': label, 'family': family}
+
+
+def dataset_selection(rows, query, label, family):
+    if len(query) > 500:
+        raise ValueError('Invalid dataset search')
+    if label not in {'', '0', '1'} or (family and family not in {r['family'] for r in rows}):
+        raise ValueError('Invalid dataset filter')
+    return [(i, r) for i, r in enumerate(rows, 1)
+                if (not query or query.casefold() in r['path'].casefold())
+                and (not label or label == r['label']) and (not family or family == r['family'])]
 
 
 def model_weights(model, names):

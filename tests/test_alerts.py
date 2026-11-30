@@ -77,9 +77,9 @@ def test_workflow_filters_settings_csrf_and_audit(tmp_path):
     with client.session_transaction() as s:s.clear()
     assert client.get('/dashboard/alerts/feed').status_code==302
     login(client,password='auditor-fixture-only',role='auditor')
-    assert client.get('/dashboard/alerts').status_code==403
-    assert client.get('/dashboard/alerts/feed').status_code==403
-    assert client.post('/dashboard/alerts/settings',data={'enabled':'1','csrf_token':csrf}).status_code==403
+    assert client.get('/dashboard/alerts').status_code==200
+    assert client.get('/dashboard/alerts/feed').status_code==200
+    assert client.post('/dashboard/alerts/settings',data={'enabled':'1','csrf_token':token(client)}).status_code==403
 
 
 def test_window_distinct_sources_and_pagination(tmp_path,monkeypatch):
@@ -91,8 +91,8 @@ def test_window_distinct_sources_and_pagination(tmp_path,monkeypatch):
     client.get('/download?path=../secret')
     assert query(app,'SELECT COUNT(*) FROM alerts')==[(2,)]
     for n in range(51):insert_log(app.config['DATABASE'],'192.0.2.'+str(n),'..',.9,'suspicious','BLOCK',403,'fixture',1)
-    assert client.get('/dashboard/alerts?page=1').data.count(b'name="state"')==51  # filter + 50 forms
-    assert client.get('/dashboard/alerts?page=2').data.count(b'name="state"')==4
+    assert client.get('/dashboard/alerts?page=1').data.count(b'class="alert-state-form')==50
+    assert client.get('/dashboard/alerts?page=2').data.count(b'class="alert-state-form')==3
     first=client.get('/dashboard/alerts/feed?after=0').json
     assert len(first['items'])==20
     second=client.get('/dashboard/alerts/feed?after='+str(first['cursor'])).json

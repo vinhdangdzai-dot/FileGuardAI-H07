@@ -146,7 +146,7 @@ def test_malformed_nested_artifact_falls_back_without_500(tmp_path, mutation):
     (run / 'results.json').write_text(json.dumps(data), encoding='utf-8')
     (root / 'latest.json').write_text(json.dumps({'run': run.name}))
     c = make_app(tmp_path, EVALUATION_ROOT=root).test_client()
-    c.post('/login', data={'password': 'review-password'})
+    c.post('/login', data={'username': 'admin', 'password': 'review-password'})
     from tests.auth_support import complete_mfa
     complete_mfa(c)
     response = c.get('/dashboard/ai-evaluation')
@@ -166,7 +166,7 @@ def test_chart_stays_on_archived_run_when_latest_changes(tmp_path):
     second = '20261116T000001Z_bbbbbb'
     (root / 'latest.json').write_text(json.dumps({'run': first}))
     c = make_app(tmp_path, EVALUATION_ROOT=root).test_client()
-    c.post('/login', data={'password': 'review-password'})
+    c.post('/login', data={'username': 'admin', 'password': 'review-password'})
     from tests.auth_support import complete_mfa
     complete_mfa(c)
     assert first.encode() in c.get('/dashboard/ai-evaluation').data

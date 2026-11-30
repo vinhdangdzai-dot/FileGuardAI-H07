@@ -22,26 +22,6 @@ def configure_auth(app, base):
     app.config.setdefault('LOGIN_MAX_FAILURES', 5)
     app.config.setdefault('LOGIN_WINDOW_SECONDS', 300)
     app.config.setdefault('PERMANENT_SESSION_LIFETIME', timedelta(minutes=15))
-    from .credential_store import Credentials, credential_lock, atomic_hash_write, read_hash, validate_hash
-    path = Path(app.config['ADMIN_HASH_FILE'])
-    with credential_lock(path):
-        if not path.exists():
-            stored = app.config.get('ADMIN_PASSWORD_HASH')
-            password = app.config.get('ADMIN_PASSWORD')
-            if not stored and not password:
-                raise ValueError('Configure admin first: python tools/manage_credentials.py')
-            if not stored and not 6 <= len(password) <= 128:
-                raise ValueError('Bootstrap password must contain 6-128 characters')
-            atomic_hash_write(path, stored or password_hash(password))
-        stored = read_hash(path)  # Existing valid file always wins; no silent reset.
-    app.config['ADMIN_HASH'] = stored
-    auditor_file = Path(app.config['AUDITOR_HASH_FILE'])
-    app.config['AUDITOR_HASH'] = read_hash(auditor_file) if auditor_file.is_file() else app.config.get('AUDITOR_PASSWORD_HASH')
-    if app.config['AUDITOR_HASH']:
-        validate_hash(app.config['AUDITOR_HASH'])
-    app.config['BOOTSTRAP_PASSWORD'] = None
-    app.config.pop('ADMIN_PASSWORD', None)
-    app.extensions['credentials'] = Credentials(app)
     app.config.setdefault('PASSWORD_CHANGE_MAX_FAILURES', 5)
     app.config.setdefault('PASSWORD_CHANGE_WINDOW_SECONDS', 300)
 
@@ -50,12 +30,12 @@ def configure_auth(app, base):
         g.account=None
         role = session.get('role')
         if 'user_id' in session:
-            from .account_store import find
+            from .account_store import find, effective_role
             user_id=session.get('user_id')
             try:
                 row=find(app.config['DATABASE'],user_id=user_id) if type(user_id) is int and 0<user_id<=9223372036854775807 else None
                 supplied=session.get('_credential_version','')
-                valid=bool(row and row['active'] and row['role']==role and isinstance(supplied,str) and supplied.isascii() and hmac.compare_digest(supplied,row['session_version']))
+                valid=bool(row and row['active'] and effective_role(row)==role and isinstance(supplied,str) and supplied.isascii() and hmac.compare_digest(supplied,row['session_version']))
                 if valid:
                     valid=app.extensions['mfa'].validate_session(app.extensions['mfa'].principal(user=row))
             except sqlite3.Error:
@@ -64,22 +44,7 @@ def configure_auth(app, base):
             else:g.account=row
             return
         if role:
-            if role not in {'admin','auditor'}:
-                session.clear();return
-            try:
-                expected = app.extensions['credentials'].version(role)
-            except (OSError, ValueError):
-                session.clear()
-                abort(503)
-            supplied = session.get('_credential_version', '')
-            try:
-                valid = isinstance(supplied, str) and hmac.compare_digest(supplied, expected)
-            except TypeError:
-                valid = False
-            if not valid:
-                session.clear()
-            elif not app.extensions['mfa'].validate_session(app.extensions['mfa'].principal(role=role)):
-                session.clear()
+            session.clear()
 
     @app.before_request
     def require_secure_account_transport():
@@ -116,6 +81,23 @@ def configure_auth(app, base):
             abort(403)
 
 
+def legacy_admin_hash(app):
+    """Read the rollback hash or explicitly provision a fresh installation."""
+    from .credential_store import credential_lock, atomic_hash_write, read_hash
+    path = Path(app.config['ADMIN_HASH_FILE'])
+    with credential_lock(path):
+        if not path.exists():
+            stored = app.config.get('ADMIN_PASSWORD_HASH')
+            password = app.config.get('ADMIN_PASSWORD')
+            if not stored and not password:
+                raise ValueError('Configure admin first: python tools/manage_credentials.py')
+            if not stored and not 6 <= len(password) <= 128:
+                raise ValueError('Bootstrap password must contain 6-128 characters')
+            atomic_hash_write(path, stored or password_hash(password))
+        stored = read_hash(path)  # Existing valid file always wins; no silent reset.
+    return stored
+
+
 def roles_required(*roles):
     def decorate(view):
         @wraps(view)
@@ -123,7 +105,7 @@ def roles_required(*roles):
             role = session.get('role')
             if role is None:
                 return redirect(url_for('login'))
-            if role not in roles:
+            if role not in roles and not (role == 'super_admin' and 'admin' in roles):
                 abort(403)
             return view(*args, **kwargs)
         return wrapped

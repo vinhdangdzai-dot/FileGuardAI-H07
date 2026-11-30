@@ -40,7 +40,7 @@ def token(c, path='/login'):
 
 
 def login(c, role='admin', csrf=False):
-    fields = {'password': 'extension-test-secret' if role == 'admin' else 'auditor-password', 'role': role}
+    fields = {'password': 'extension-test-secret' if role == 'admin' else 'auditor-password', 'role': role, 'username': role}
     if csrf:
         fields['csrf_token'] = token(c)
     response=c.post('/login', data=fields)
@@ -112,7 +112,7 @@ def test_authentication_audit_failure_does_not_grant_role(tmp_path, monkeypatch)
     app = application(tmp_path)
     c = app.test_client()
     monkeypatch.setattr(web, 'insert_security_event', Mock(side_effect=sqlite3.OperationalError('fixture')))
-    assert c.post('/login', data={'password': 'extension-test-secret'}).status_code == 503
+    assert c.post('/login', data={'username': 'admin', 'password': 'extension-test-secret'}).status_code == 503
     with c.session_transaction() as session:
         assert session.get('role') is None
     assert c.get('/dashboard').status_code == 302
@@ -130,7 +130,7 @@ def test_logout_clears_session_even_when_audit_fails(tmp_path, monkeypatch):
 def test_csrf_rejection_survives_audit_failure(tmp_path, monkeypatch):
     app = application(tmp_path, csrf=True)
     monkeypatch.setattr('app.auth.insert_security_event', Mock(side_effect=sqlite3.OperationalError('fixture')))
-    assert app.test_client().post('/login', data={'password': 'extension-test-secret'}).status_code == 403
+    assert app.test_client().post('/login', data={'username': 'admin', 'password': 'extension-test-secret'}).status_code == 403
 
 
 def test_training_metadata_and_csv_are_real_read_only_artifacts(tmp_path):
@@ -157,7 +157,7 @@ def test_training_metadata_and_csv_are_real_read_only_artifacts(tmp_path):
     assert sha256(app.config['TRAINING_DATA_PATH']) == data_hash and sha256(app.config['MODEL_PATH']) == model_hash
 
 
-def test_non_admin_cannot_access_any_management_data(tmp_path):
+def test_auditor_has_read_only_reporting_access(tmp_path):
     app = application(tmp_path, csrf=True)
     c = app.test_client()
     paths = ['/dashboard', '/dashboard/ai-training', '/dashboard/ai-evaluation',
@@ -166,10 +166,13 @@ def test_non_admin_cannot_access_any_management_data(tmp_path):
         assert c.get(path).status_code == 302
     login(c, 'auditor', csrf=True)
     for path in paths:
-        assert c.get(path).status_code == 403
+        assert c.get(path).status_code == 200
     csrf = token(c, '/')
-    assert c.post('/dashboard/ai-training/export', data={'kind': 'dataset', 'csrf_token': csrf}).status_code == 403
-    assert c.post('/dashboard/logs/export', data={'csrf_token': csrf}).status_code == 403
+    assert c.post('/dashboard/ai-training/export', data={'kind': 'dataset', 'csrf_token': csrf}).status_code == 200
+    assert c.post('/dashboard/logs/export', data={'csrf_token': csrf}).status_code == 200
+
+    assert c.get('/admin/accounts').status_code == 403
+    assert c.post('/dashboard/alerts/settings', data={'csrf_token': csrf, 'enabled':'1'}).status_code == 403
 
 
 def test_training_invalid_csv_fails_closed_without_fabrication(tmp_path):

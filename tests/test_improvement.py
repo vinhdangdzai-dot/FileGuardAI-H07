@@ -105,7 +105,7 @@ def test_comparison_dashboard_preserves_download_policy(tmp_path):
                       'ADMIN_PASSWORD': 'test-password'})
     c = app.test_client()
     assert c.get('/dashboard/ai-evaluation').status_code == 302
-    c.post('/login', data={'password': 'test-password'})
+    c.post('/login', data={'username': 'admin', 'password': 'test-password'})
     from tests.auth_support import complete_mfa
     complete_mfa(c)
     response = c.get('/dashboard/ai-evaluation')

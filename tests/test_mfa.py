@@ -44,7 +44,7 @@ def post(client, path, fields, csrf_path='/login'):
 
 
 def first(client, password=PASSWORD, **fields):
-    return post(client, '/login', {'password': password, **fields})
+    return post(client, '/login', {'password': password, 'username': fields.get('identifier') or fields.get('role', 'admin'), **fields})
 
 
 def finish(client, code):
@@ -182,13 +182,13 @@ def test_logout_revokes_stolen_cookie_and_idle_absolute_timeouts(lab):
 def test_session_cookie_alone_and_user_privilege_forgery_do_not_grant_admin(lab):
     app, client, _, _ = lab
     with client.session_transaction() as state:
-        state.update(role='admin', _credential_version=app.extensions['credentials'].version('admin'),
+        state.update(role='admin', _credential_version='pre-migration-session-version',
                      _auth_sid=secrets.token_urlsafe(32), is_admin=True)
     assert client.get('/dashboard').status_code == 302
     store.register(app.config['DATABASE'], 'normal', 'normal@example.test', 'Normal', PASSWORD, 'local')
     assert first(client, identifier='normal', role='admin').location.endswith('/account')
     assert client.get('/dashboard').status_code == 403
-    assert client.get('/account/mfa').status_code == 403
+    assert client.get('/account/mfa').status_code == 200
     assert client.get('/login/mfa').status_code == 302
     assert client.get('/account').status_code == 200
 
@@ -214,9 +214,9 @@ def test_local_recovery_requires_admin_password_and_forces_enrollment(lab):
     app, client, _, _ = lab
     enroll(app, client)
     before = read_hash(app.config['ADMIN_HASH_FILE'])
-    with pytest.raises(ValueError):recover(app.config['DATABASE'], 'legacy:admin', 'incorrect', app.config['ADMIN_HASH_FILE'])
+    with pytest.raises(ValueError):recover(app.config['DATABASE'], 'admin', 'incorrect')
     assert client.get('/dashboard').status_code == 200
-    recover(app.config['DATABASE'], 'legacy:admin', PASSWORD, app.config['ADMIN_HASH_FILE'])
+    recover(app.config['DATABASE'], 'admin', PASSWORD)
     assert client.get('/dashboard').status_code == 302
     assert read_hash(app.config['ADMIN_HASH_FILE']) == before
     first(client)
@@ -229,10 +229,10 @@ def test_password_reset_does_not_disable_admin_mfa(lab):
     with closing(connect(app.config['DATABASE'])) as db, db:
         db.execute("UPDATE auth_users SET role='admin' WHERE username='alice'")
     _, codes = enroll(app, client, identifier='alice')
-    original = tuple(query(app, "SELECT seed_cipher,version FROM auth_mfa WHERE subject='user:1'")[0])
+    original = tuple(query(app, "SELECT seed_cipher,version FROM auth_mfa WHERE subject=(SELECT 'user:'||id FROM auth_users WHERE username='alice')")[0])
     _, token, _ = store.issue_reset(app.config['DATABASE'],'alice','local')
     assert store.reset_password(app.config['DATABASE'], token, 'new-password-fixture', 'local')
-    assert tuple(query(app, "SELECT seed_cipher,version FROM auth_mfa WHERE subject='user:1'")[0]) == original
+    assert tuple(query(app, "SELECT seed_cipher,version FROM auth_mfa WHERE subject=(SELECT 'user:'||id FROM auth_users WHERE username='alice')")[0]) == original
     assert client.get('/dashboard').status_code == 302
     response = first(client, password='new-password-fixture', identifier='alice')
     assert response.location.endswith('/login/mfa')
@@ -258,15 +258,16 @@ def test_factor_rotation_requires_two_factors_and_revokes_old_sessions(lab):
     assert finish(old, codes[1]).status_code == 403
 
 
-def test_legacy_file_upgrades_after_verification_without_password_reset(tmp_path):
+def test_imported_hash_upgrades_in_sqlite_after_verification(tmp_path):
     original=generate_password_hash(PASSWORD,method='pbkdf2:sha256:1000')
     path=tmp_path/'admin_password.hash';path.write_text(original+'\n',encoding='utf-8')
     app=create_app({'TESTING':True,'CSRF_ENABLED':True,'DATABASE':tmp_path/'events.sqlite3',
                     'FILES_ROOT':tmp_path/'public','ADMIN_HASH_FILE':path,'MODEL_PATH':tmp_path/'absent'})
     assert read_hash(path)==original
     client=app.test_client();assert first(client).location.endswith('/login/mfa')
-    assert read_hash(path).startswith('$argon2id$') and check_password_hash(read_hash(path),PASSWORD)
-    assert any(p.read_text(encoding='utf-8').strip()==original for p in (tmp_path/'credential_history').iterdir())
+    current = query(app, "SELECT password_hash FROM auth_users WHERE username='admin'")[0][0]
+    assert current.startswith('$argon2id$') and check_password_hash(current, PASSWORD)
+    assert read_hash(path) == original
     assert client.get('/dashboard').status_code==302
     app.extensions['recovery_mail'].close()
 
@@ -290,9 +291,9 @@ def test_user_cannot_use_local_admin_recovery(lab):
     app,client,_,_=lab
     store.register(app.config['DATABASE'],'normal','normal@example.test','Normal',PASSWORD,'local')
     before=read_hash(app.config['ADMIN_HASH_FILE'])
-    with pytest.raises(ValueError):recover(app.config['DATABASE'],'normal',PASSWORD,app.config['ADMIN_HASH_FILE'])
+    with pytest.raises(ValueError):recover(app.config['DATABASE'],'normal',PASSWORD)
     assert read_hash(app.config['ADMIN_HASH_FILE'])==before
-    assert query(app,'SELECT role FROM auth_users')[0][0]=='user'
+    assert query(app,"SELECT role FROM auth_users WHERE username='normal'")[0][0]=='user'
 
 
 def test_secret_key_rotation_does_not_destroy_totp_key_or_credentials(lab):

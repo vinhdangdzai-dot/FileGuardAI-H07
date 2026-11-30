@@ -10,7 +10,7 @@ import time
 from flask import session
 import pyotp
 
-from .account_store import audit, take_rate
+from .account_store import PRIVILEGED, effective_role, subject_for, stamp, audit, take_rate
 from .database import connect
 from .mfa_keys import KeyRing
 
@@ -66,28 +66,25 @@ class MFAService:
         for state in states:
             self.keys.decrypt(state['subject'], state['seed_cipher'])
 
-    def principal(self, role=None, user=None):
-        if user is not None:
-            return Principal('user:' + str(user['id']), user['role'], user['session_version'], user['id'])
-        if role not in {'admin', 'auditor'}:
-            raise MFARejected('Invalid principal')
-        return Principal('legacy:' + role, role, self.app.extensions['credentials'].version(role))
+    def principal(self, user):
+        return Principal(subject_for(user), effective_role(user), user['session_version'], user['id'])
 
     def current(self, subject, db):
         if subject in {'legacy:admin', 'legacy:auditor'}:
-            return self.principal(role=subject.split(':')[1])
-        if not re.fullmatch(r'user:[1-9][0-9]{0,18}', subject):
-            raise MFARejected('Invalid principal')
-        value = int(subject.split(':')[1])
-        if value > 9223372036854775807:
-            raise MFARejected('Invalid principal')
-        row = db.execute('SELECT * FROM auth_users WHERE id=? AND active=1', (value,)).fetchone()
+            row = db.execute('SELECT * FROM auth_users WHERE legacy_subject=? AND active=1', (subject,)).fetchone()
+        else:
+            if not re.fullmatch(r'user:[1-9][0-9]{0,18}', subject):
+                raise MFARejected('Invalid principal')
+            value = int(subject.split(':')[1])
+            if value > 9223372036854775807:
+                raise MFARejected('Invalid principal')
+            row = db.execute('SELECT * FROM auth_users WHERE id=? AND legacy_subject IS NULL AND active=1', (value,)).fetchone()
         if not row:
             raise MFARejected('Inactive principal')
         return self.principal(user=row)
 
     def create_challenge(self, principal, purpose='login', expected_mfa=None):
-        if principal.role != 'admin' or purpose not in {'login', 'rotate'}:
+        if purpose not in {'login', 'rotate', 'setup'}:
             raise MFARejected('Admin MFA required')
         now = self.clock()
         if not take_rate(self.path, 'mfa_challenge', principal.subject, 10, 300):
@@ -98,12 +95,15 @@ class MFAService:
             if self.current(principal.subject, db) != principal:
                 raise MFARejected('Credentials changed')
             state = db.execute('SELECT * FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone()
+            if (purpose == 'login' and principal.role not in PRIVILEGED and not state
+                    or purpose == 'setup' and state):
+                raise MFARejected('Unexpected MFA state')
             if purpose == 'rotate' and (not state or state['version'] != expected_mfa):
                 raise MFARejected('Factor changed during reauthentication')
             seed = self.keys.encrypt(principal.subject, pyotp.random_base32()) if not state or purpose == 'rotate' else None
             mode = 'rotate' if purpose == 'rotate' else ('login' if state else 'enroll')
             db.execute('INSERT INTO auth_mfa_challenges VALUES(?,?,?,?,?,?,0,?,?)',
-                       (digest(token), principal.subject, 'admin', principal.version,
+                       (digest(token), principal.subject, principal.role, principal.version,
                         state['version'] if state else None, now + 300, mode, seed))
         session.clear()
         session['_mfa_pending'] = token  # Opaque first-factor reference, no role or seed.
@@ -117,7 +117,7 @@ class MFAService:
         if not row:
             raise MFARejected('Challenge unavailable')
         principal = self.current(row['subject'], db)
-        if principal.role != 'admin' or not hmac.compare_digest(principal.version, row['credential_version']):
+        if principal.role != row['role'] or not hmac.compare_digest(principal.version, row['credential_version']):
             raise MFARejected('Credentials changed')
         state = db.execute('SELECT * FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone()
         expected = state['version'] if state else None
@@ -158,7 +158,7 @@ class MFAService:
                                (digest(subject + ':' + normalized), subject)).rowcount)
 
     def issue(self, db, principal, mfa_version=None):
-        if principal.role == 'admin' and not mfa_version:
+        if principal.role in PRIVILEGED and not mfa_version:
             raise MFARejected('Admin second factor is mandatory')
         token = secrets.token_urlsafe(32)
         now = self.clock()
@@ -173,21 +173,29 @@ class MFAService:
     def cookie(self, principal, token):
         session.clear()
         session.permanent = True
-        session.update(role=principal.role, is_admin=principal.role == 'admin',
+        session.update(role=principal.role, is_admin=principal.role in PRIVILEGED,
                        _credential_version=principal.version, _auth_sid=token)
         if principal.user_id is not None:
             session['user_id'] = principal.user_id
 
+    def requires_factor(self, principal):
+        if principal.role in PRIVILEGED:
+            return True
+        with closing(connect(self.path)) as db:
+            return bool(db.execute('SELECT 1 FROM auth_mfa WHERE subject=? AND enabled=1',
+                                   (principal.subject,)).fetchone())
+
     def grant_password_session(self, principal, ip):
-        if principal.role == 'admin':
-            raise MFARejected('Admin second factor is mandatory')
         with closing(connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if self.current(principal.subject, db) != principal:
                 raise MFARejected('Credentials changed')
+            if db.execute('SELECT 1 FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone():
+                raise MFARejected('Second factor is mandatory')
             token = self.issue(db, principal)
             audit(db, ip, principal.role, 'login_success')
             if principal.user_id is not None:
+                db.execute('UPDATE auth_users SET last_login_at=? WHERE id=?', (stamp(), principal.user_id))
                 audit(db, ip, principal.role, 'account_login_success:' + str(principal.user_id))
         self.cookie(principal, token)
 
@@ -214,7 +222,7 @@ class MFAService:
                         backup.append('-'.join(raw[i:i+8] for i in range(0, 32, 8)))
                         db.execute('INSERT INTO auth_backup_codes VALUES(?,?,0)', (digest(principal.subject + ':' + raw), principal.subject))
                     db.execute('UPDATE auth_sessions SET revoked=1 WHERE subject=?', (principal.subject,))
-                    audit(db, ip, 'admin', 'mfa_' + row['purpose'] + ':' + principal.subject)
+                    audit(db, ip, principal.role, 'mfa_' + row['purpose'] + ':' + principal.subject)
             else:
                 success = self.consume_factor(db, principal.subject, code)
                 if success:
@@ -224,10 +232,11 @@ class MFAService:
                            ('mfa_subject:' + hashlib.sha256(principal.subject.encode()).hexdigest(),))
                 db.execute('UPDATE auth_mfa_challenges SET used=1 WHERE digest=?', (row['digest'],))
                 token = self.issue(db, principal, version)
-                audit(db, ip, 'admin', 'login_success')
-                audit(db, ip, 'admin', 'mfa_login_success:' + principal.subject)
+                audit(db, ip, principal.role, 'login_success')
+                audit(db, ip, principal.role, 'mfa_login_success:' + principal.subject)
                 if principal.user_id is not None:
-                    audit(db, ip, 'admin', 'account_login_success:' + str(principal.user_id))
+                    db.execute('UPDATE auth_users SET last_login_at=? WHERE id=?', (stamp(), principal.user_id))
+                    audit(db, ip, principal.role, 'account_login_success:' + str(principal.user_id))
             else:
                 audit(db, ip, 'anonymous', 'mfa_failed')
         if not success:
@@ -245,10 +254,9 @@ class MFAService:
                              (digest(value), principal.subject, principal.version, now, now - 900)).fetchone()
             if not row:
                 return False
-            if principal.role == 'admin':
-                state = db.execute('SELECT version FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone()
-                if not state or row['mfa_version'] != state['version']:
-                    return False
+            state = db.execute('SELECT version FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone()
+            if (principal.role in PRIVILEGED and not state) or row['mfa_version'] != (state['version'] if state else None):
+                return False
             if now - row['last_seen'] >= 30:
                 db.execute('UPDATE auth_sessions SET last_seen=? WHERE digest=? AND revoked=0', (now, digest(value)))
         return True
@@ -266,5 +274,5 @@ class MFAService:
             state = db.execute('SELECT version FROM auth_mfa WHERE subject=? AND enabled=1', (principal.subject,)).fetchone()
             if self.current(principal.subject, db) != principal or not self.consume_factor(db, principal.subject, code):
                 raise MFARejected('Factor verification failed')
-            audit(db, ip, 'admin', 'mfa_rotation_authorized:' + principal.subject)
+            audit(db, ip, principal.role, 'mfa_rotation_authorized:' + principal.subject)
         return self.create_challenge(principal, purpose='rotate', expected_mfa=state['version'])

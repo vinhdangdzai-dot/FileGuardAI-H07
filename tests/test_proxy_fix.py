@@ -60,10 +60,10 @@ def test_login_throttle_uses_effective_ip_and_successful_login(tmp_path,monkeypa
     app,client=make_app(tmp_path,monkeypatch,trust)
     token=csrf(client,HEADERS)
     for _ in range(5):
-        assert client.post('/login',headers=HEADERS,data={'csrf_token':token,'password':'wrong-fixture'}).status_code==200
-    assert client.post('/login',headers=HEADERS,data={'csrf_token':token,'password':'fixture-password-813'}).status_code==429
+        assert client.post('/login',headers=HEADERS,data={'username': 'admin', 'csrf_token':token,'password':'wrong-fixture'}).status_code==200
+    assert client.post('/login',headers=HEADERS,data={'username': 'admin', 'csrf_token':token,'password':'fixture-password-813'}).status_code==429
     other={**HEADERS,'X-Forwarded-For':'203.0.113.44'}
-    response=client.post('/login',headers=other,data={'csrf_token':token,'password':'fixture-password-813'})
+    response=client.post('/login',headers=other,data={'username': 'admin', 'csrf_token':token,'password':'fixture-password-813'})
     # Account-level throttling now also prevents a source-IP change bypass.
     assert response.status_code==429
     with closing(sqlite3.connect(app.config['DATABASE'])) as db:
@@ -74,7 +74,7 @@ def test_login_throttle_uses_effective_ip_and_successful_login(tmp_path,monkeypa
         from tests.auth_support import complete_mfa
         instant=account_store.clock()
         monkeypatch.setattr(account_store,'clock',lambda:instant+301)
-        response=client.post('/login',headers=other,data={'csrf_token':token,'password':'fixture-password-813'})
+        response=client.post('/login',headers=other,data={'username': 'admin', 'csrf_token':token,'password':'fixture-password-813'})
         assert response.status_code==302
         complete_mfa(client,response,headers=other)
         assert client.get('/dashboard',headers=other).status_code==200

@@ -349,10 +349,8 @@ def failed_password_change_count(db_path, ip, since):
 DECISION_SOURCES={'path_policy','ips_policy','authorization','filesystem','ids_enforcement'}
 
 
-def paginated_logs(db_path, *, page=1, per_page=50, query='', action='', ml_label='', source=''):
-    """Bound, backwards-independent pagination for the dedicated SOC log views."""
-    if (type(page) is not int or page < 1 or type(per_page) is not int or per_page not in {25,50,100}
-            or not isinstance(query,str) or len(query)>500 or action not in {'','ALLOW','BLOCK','MISS'}
+def threat_log_query(query='', action='', ml_label='', source=''):
+    if (not isinstance(query,str) or len(query)>500 or action not in {'','ALLOW','BLOCK','MISS'}
             or ml_label not in ({''}|LABELS) or source not in ({''}|DECISION_SOURCES)):
         raise ValueError('Invalid threat log filter')
     clauses=[];params=[]
@@ -365,6 +363,13 @@ def paginated_logs(db_path, *, page=1, per_page=50, query='', action='', ml_labe
     if source:clauses.append('s.source=?');params.append(source)
     where=' WHERE '+' AND '.join(clauses) if clauses else ''
     joins=' FROM access_logs l LEFT JOIN decision_sources s ON s.event_id=l.id LEFT JOIN processing_timings t ON t.event_id=l.id'
+    return joins, where, params
+
+
+def paginated_logs(db_path, *, page=1, per_page=50, query='', action='', ml_label='', source=''):
+    if type(page) is not int or page < 1 or type(per_page) is not int or per_page not in {25,50,100}:
+        raise ValueError('Invalid threat log pagination')
+    joins, where, params = threat_log_query(query, action, ml_label, source)
     with closing(connect(db_path)) as db:
         total=db.execute('SELECT COUNT(*)'+joins+where,params).fetchone()[0]
         pages=max(1,math.ceil(total/per_page));page=min(page,pages)

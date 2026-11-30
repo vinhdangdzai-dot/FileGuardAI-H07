@@ -6,6 +6,19 @@
 {% if not management %}<a class="top-link" href="{{url_for('index')}}">{{tr('Kho tệp')}}</a><a class="top-link" href="{{url_for('admin_entry')}}">{{tr('Quản trị')}}</a>{% endif %}
 {% include 'components/_locale_picker.html' %}
 <div class="theme-picker" id="theme-picker" hidden><button type="button" class="theme-toggle" id="theme-toggle" aria-label="{{tr('Chọn giao diện Sáng, Tối hoặc Theo hệ thống')}}" aria-haspopup="menu" aria-controls="theme-menu" aria-expanded="false"><span data-theme-icon aria-hidden="true">☾</span><span class="theme-label">{{tr('Giao diện')}}</span></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="{{tr('Chế độ giao diện')}}" hidden>{% for value,label,icon in [('light','Sáng','☀'),('dark','Tối','☾'),('system','Theo hệ thống','◐')] %}<button type="button" role="menuitemradio" data-theme-choice="{{value}}" aria-checked="false"><span aria-hidden="true">{{icon}}</span>{{tr(label)}}<span class="theme-check" aria-hidden="true">✓</span></button>{% endfor %}</div></div>
-{% if session.get('role') and (session.get('user_id') or session.get('role')=='auditor') %}<a class="top-link account-link" href="{{url_for('accounts.profile')}}">{{tr('Tài khoản')}}</a>{% elif session.get('role')=='admin' %}<a class="top-link account-link" href="{{url_for('change_password')}}" title="{{tr('Tài khoản · Đổi mật khẩu')}}">{{tr('Tài khoản')}}</a>{% endif %}
-{% if session.get('role') %}<span class="role-chip">{{session.get('role')}}</span><form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="btn btn-outline-secondary btn-sm">{{tr('Đăng xuất')}}</button></form>{% else %}<a class="btn btn-outline-primary btn-sm" href="{{url_for('login')}}">{{tr('Đăng nhập')}}</a>{% endif %}
+{% from 'components/_roles.html' import role_label %}
+{% if g.account %}
+<details class="account-menu">
+  <summary aria-label="{{localized_text('Menu tài khoản','Account menu')}}">
+    <span class="account-avatar" aria-hidden="true">{{g.account.display_name[0]|upper}}</span>
+    <span class="account-identity"><strong>{{g.account.display_name}}</strong><small>@{{g.account.username}} · {{role_label(session.role)}}</small></span>
+  </summary>
+  <div class="account-menu-links">
+    <a href="{{url_for('accounts.profile')}}">{{localized_text('Thông tin tài khoản','Account information')}}</a>
+    <a href="{{url_for('change_password')}}">{{tr('Đổi mật khẩu')}}</a>
+    <a href="{{url_for('mfa.settings')}}">{{localized_text('Cài đặt MFA','MFA settings')}}</a>
+    <form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="btn btn-outline-secondary btn-sm">{{tr('Đăng xuất')}}</button></form>
+  </div>
+</details>
+{% else %}<a class="btn btn-outline-primary btn-sm" href="{{url_for('login')}}">{{tr('Đăng nhập')}}</a>{% endif %}
 </nav></div></header>

@@ -30,26 +30,27 @@ def csrf(client, path='/login'):
 
 def test_csrf_and_admin_session(auth):
     app, c = auth
-    assert c.post('/login', data={'password': 'admin-secret-test'}).status_code == 403
+    assert c.post('/login', data={'username': 'admin', 'password': 'admin-secret-test'}).status_code == 403
     token = csrf(c)
-    assert c.post('/login', data={'password': 'admin-secret-test', 'csrf_token': token}).status_code == 302
+    assert c.post('/login', data={'username': 'admin', 'password': 'admin-secret-test', 'csrf_token': token}).status_code == 302
     complete_mfa(c)
     assert c.get('/dashboard').status_code == 200
     assert c.post('/logout').status_code == 403
     token = csrf(c, '/dashboard')
     assert c.post('/logout', data={'csrf_token': token}).status_code == 302
     assert c.get('/dashboard').status_code == 302
-    assert c.post('/login', data={'csrf_token': token, 'password': 'admin-secret-test'}).status_code == 403
+    assert c.post('/login', data={'username': 'admin', 'csrf_token': token, 'password': 'admin-secret-test'}).status_code == 403
 
 
-def test_auditor_cannot_export_or_promote_role(auth):
+def test_auditor_can_export_reports_but_cannot_manage_accounts(auth):
     app, c = auth
     token = csrf(c)
-    c.post('/login', data={'role': 'auditor', 'password': 'auditor-secret-test', 'csrf_token': token})
-    assert c.get('/dashboard').status_code == 403
-    assert c.get('/dashboard/ai-evaluation').status_code == 403
-    assert c.post('/dashboard/logs/export', data={'csrf_token': csrf(c, '/')}).status_code == 403
-    assert c.post('/login', data={'role': 'admin', 'password': 'auditor-secret-test', 'csrf_token': csrf(c, '/')}).status_code == 200
+    c.post('/login', data={'username': 'auditor', 'role': 'auditor', 'password': 'auditor-secret-test', 'csrf_token': token})
+    assert c.get('/dashboard').status_code == 200
+    assert c.get('/admin/accounts').status_code == 403
+    assert c.get('/dashboard/ai-evaluation').status_code == 200
+    assert c.post('/dashboard/logs/export', data={'csrf_token': csrf(c, '/')}).status_code == 200
+    assert c.post('/login', data={'username': 'admin', 'role': 'admin', 'password': 'auditor-secret-test', 'csrf_token': csrf(c, '/')}).status_code == 200
     with c.session_transaction() as s:
         assert s['role'] == 'auditor'
 
@@ -58,8 +59,8 @@ def test_login_throttling_and_secret_not_logged(auth):
     app, c = auth
     token = csrf(c)
     for _ in range(5):
-        assert c.post('/login', data={'csrf_token': token, 'password': 'not-logged-secret'}).status_code == 200
-    r = c.post('/login', data={'csrf_token': token, 'password': 'admin-secret-test'})
+        assert c.post('/login', data={'username': 'admin', 'csrf_token': token, 'password': 'not-logged-secret'}).status_code == 200
+    r = c.post('/login', data={'username': 'admin', 'csrf_token': token, 'password': 'admin-secret-test'})
     assert r.status_code == 429 and r.headers['Retry-After'] == '300'
     with closing(sqlite3.connect(app.config['DATABASE'])) as db:
         data = repr(db.execute('SELECT * FROM security_events').fetchall())
@@ -75,7 +76,7 @@ def test_append_only_backup_and_export_formula_safety(auth, tmp_path):
             with pytest.raises(sqlite3.IntegrityError, match='append-only'):
                 db.execute(query)
     token = csrf(c)
-    c.post('/login', data={'csrf_token': token, 'password': 'admin-secret-test'})
+    c.post('/login', data={'username': 'admin', 'csrf_token': token, 'password': 'admin-secret-test'})
     complete_mfa(c)
     with c.post('/dashboard/logs/export', data={'csrf_token': csrf(c, '/dashboard')}) as r:
         assert r.status_code == 200 and b"'=HYPERLINK" in r.data
@@ -109,7 +110,7 @@ def test_log_filter_validated_and_parameterized(auth):
     assert len(recent_logs(app.config['DATABASE'], action='MISS')) == 1
     with pytest.raises(ValueError):
         recent_logs(app.config['DATABASE'], action="' OR 1=1 --")
-    c.post('/login', data={'csrf_token': csrf(c), 'password': 'admin-secret-test'})
+    c.post('/login', data={'username': 'admin', 'csrf_token': csrf(c), 'password': 'admin-secret-test'})
     complete_mfa(c)
     assert c.get('/dashboard?action=MISS').status_code == 200
     assert c.get('/dashboard?action=invalid').status_code == 400

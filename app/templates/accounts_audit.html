@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from 'components/_export.html' import export_form with context %}
+{% from 'components/_roles.html' import role_label %}
+{% block title %}{{localized_text('Nhật ký quản trị','Administration audit')}} · CANH GÁC SỐ{% endblock %}
+{% block content %}
+<header class="page-heading"><h1>{{localized_text('Nhật ký quản trị tài khoản','Account administration audit')}}</h1></header>
+<section class="panel">{{export_form('accounts.export', {'kind':'audit'}, false)}}
+<div class="table-responsive"><table class="table">
+<thead><tr><th>{{localized_text('Giờ Việt Nam','Vietnam time')}}</th><th>{{localized_text('Người thực hiện','Actor')}}</th><th>{{localized_text('Vai trò','Role')}}</th><th>{{localized_text('Thao tác','Action')}}</th><th>{{localized_text('Tài khoản đích','Target account')}}</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{vietnam_format(row.created_at)}}</td><td>{{row.actor}}</td><td>{{role_label(row.actor_role)}}</td><td>{{row.action}}</td><td>{{row.target}}</td></tr>
+{% else %}<tr><td colspan="5">{{localized_text('Chưa có thao tác quản trị.','No administration actions yet.')}}</td></tr>{% endfor %}</tbody>
+</table></div>
+<nav class="soc-pagination">
+{% if page>1 %}<a href="{{url_for('accounts.admin_audit', page=page-1)}}">{{tr('← Trang trước')}}</a>{% endif %}
+<span>{{localized_text('Trang','Page')}} {{page}} / {{[1, (total+49)//50]|max}} · {{total}}</span>
+{% if page*50<total %}<a href="{{url_for('accounts.admin_audit', page=page+1)}}">{{tr('Trang sau →')}}</a>{% endif %}
+</nav></section>{% endblock %}

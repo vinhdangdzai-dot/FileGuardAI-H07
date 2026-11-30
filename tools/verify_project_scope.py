@@ -73,7 +73,7 @@ def main():
             ('missing public','/download?path=absent.txt',404,None),('legitimate lexical passwd','/download?path=etc/passwd',200,b'DUMMY-IN-ROOT')]:
             download(name,uri,expected,content)
         check('Guest admin denied',fetch('/admin')[0]==302 and fetch('/admin/documents')[0]==302)
-        status,_=fetch('/login',{'csrf_token':csrf(),'password':password});check('Admin password step',status==302)
+        status,_=fetch('/login',{'csrf_token':csrf(),'username':'admin','password':password});check('Admin password step',status==302)
         check('Partial Admin cannot enter admin',fetch('/admin')[0]==302)
         download('Partial Admin restricted denied','/download?path=restricted/internal-secret.txt',403)
         status,form=fetch('/login/mfa');authenticator=Authenticator();form=form.decode('utf-8')
@@ -86,7 +86,7 @@ def main():
         cookie=''
         status,_=fetch('/register',{'csrf_token':csrf(),'username':'scope-reader','email':'scope-reader@example.test','password':user_password,'confirm_password':user_password})
         check('Registration always User',status==302 and rows('SELECT role FROM auth_users')==[{'role':'user'}])
-        status,_=fetch('/login',{'csrf_token':csrf(),'identifier':'scope-reader@example.test','password':user_password,'role':'admin'})
+        status,_=fetch('/login',{'csrf_token':csrf(),'username':'scope-reader','password':user_password,'role':'admin'})
         check('User login cannot choose admin',status==302 and fetch('/admin')[0]==403)
         user_cookie=cookie
         download('User restricted allowed','/download?path=restricted/internal-secret.txt',200,b'PRIVATE-SENTINEL')

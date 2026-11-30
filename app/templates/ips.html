@@ -1,5 +1,6 @@
+{% from 'components/_export.html' import export_form, export_options with context %}
 {% extends "base.html" %}{% block title %}{{localized_text('IPS ứng dụng','Application IPS')}} · CANH GÁC SỐ{% endblock %}
-{% block content %}
+{% block content %}{{export_form('export_logs', dict(scope='ips'), false)}}
 <div class="page-heading"><div><span class="eyebrow">{{localized_text('PI 3.1 · IPS TẦNG ỨNG DỤNG','PI 3.1 · APPLICATION-LAYER IPS')}}</span><h1>{{tr('Ngăn chặn Path Traversal')}}</h1><p>{{tr('Logistic Regression là IDS cảnh báo. Chính sách đường dẫn là IPS độc lập và luôn được thực thi phía máy chủ.')}}</p></div><span class="status allow">{{localized_text('CHÍNH SÁCH IPS','IPS POLICY')}}</span></div>
 <div class="notice notice-cyan mb-4"><strong>{{tr('IPS không thể tắt từ giao diện.')}}</strong> {{tr('IDS mặc định monitor; nếu operator chủ động bật mode=block, IDS chỉ được bổ sung từ chối và không thể nới IPS BLOCK.')}}</div>
 {% set t=ips.totals %}<div class="stat-grid">

@@ -7,13 +7,15 @@
   {% for group,items in [
     ('Giám sát',[('dashboard','Tổng quan','overview','#overview'),('alert_manager','Cảnh báo bảo mật','alerts',''),('application_ips','Ngăn chặn Path Traversal','shield',''),('threat_logs','Nhật ký bảo mật','logs','')]),
     ('Phân tích',[('ai_detection','Phát hiện bằng AI','ai',''),('ai_evaluation','Mô hình và đánh giá','chart',''),('ai_training','Bộ dữ liệu CSV','data','')]),
-    ('Quản trị',[('admin_documents','Bảo mật tệp','files',''),('admin_settings','Cài đặt hệ thống','settings','')])] %}
+    ('Quản trị',[('admin_documents','Bảo mật tệp','files',''),('admin_settings','Cài đặt hệ thống','settings',''),('accounts.manage','Quản lý tài khoản','settings',''),('accounts.admin_audit','Nhật ký quản trị','logs','')])] %}
     <div class="nav-group">
       <span class="nav-section">{{tr(group)}}</span>
       {% for endpoint,name,symbol,fragment in items %}
-      {% set label=tr(name) %}
+      {% if group!='Quản trị' or endpoint=='accounts.admin_audit' or session.get('role') in ['super_admin','admin'] %}
+      {% set label=localized_text('Nhật ký quản trị','Administration audit') if endpoint=='accounts.admin_audit' else tr(name) %}
       {% set active = request.endpoint==endpoint or (endpoint=='dashboard' and request.endpoint=='admin_entry') or (endpoint=='threat_logs' and request.endpoint=='event_detail') %}
       <a href="{{url_for(endpoint)}}{{fragment}}" aria-label="{{label}}" title="{{label}}" class="side-link{% if active %} active{% endif %}"{% if active %} aria-current="page"{% endif %}>{{icon(symbol)}}<span class="nav-label">{{label}}</span></a>
+      {% endif %}
       {% endfor %}
     </div>
   {% endfor %}

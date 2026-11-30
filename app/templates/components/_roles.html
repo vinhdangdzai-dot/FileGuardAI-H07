@@ -1,0 +1,3 @@
+{% macro role_label(role) -%}
+{{{'super_admin':'Super Admin','admin':'Admin','auditor':'Auditor','user':'User'}.get(role, role)}}
+{%- endmacro %}

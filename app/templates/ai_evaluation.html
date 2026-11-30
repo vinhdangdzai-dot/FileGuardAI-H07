@@ -1,5 +1,6 @@
+{% from 'components/_export.html' import export_form, export_options with context %}
 {% extends "base.html" %}{% block title %}{{localized_text('Đánh giá AI','AI evaluation')}} · CANH GÁC SỐ{% endblock %}
-{% block content %}
+{% block content %}{{export_form('export_training', dict(kind='evaluation', run=run))}}
 {% include 'components/_model_nav.html' %}
 <div class="page-heading"><div><span class="eyebrow">{{localized_text('ĐÁNH GIÁ MÔ HÌNH','MODEL BENCHMARKS')}}</span><h1>{{tr('Đánh giá Logistic Regression')}}</h1><p>{{tr('Kết quả thực nghiệm đã lưu · So sánh trên cùng tập kiểm thử của từng run.')}}</p></div><span class="heading-tag">{{localized_text('CHỈ ĐỌC / THỬ NGHIỆM','READ-ONLY / EXPERIMENTS')}}</span></div>
 <section class="panel run-picker mb-4" aria-labelledby="run-heading"><div><h2 id="run-heading">{{tr('Chọn run thực nghiệm')}}</h2><p class="panel-caption mb-0">{{tr('Chỉ các thư mục có kết quả hợp lệ được backend liệt kê. Chọn run không huấn luyện hoặc triển khai model.')}}</p></div>

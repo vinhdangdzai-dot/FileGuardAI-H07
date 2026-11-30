@@ -6,7 +6,7 @@
 
 [Nhận diện mới, ảnh Light/Dark và kiểm thử thực tế](docs/ui/BRAND_CANH_GAC_SO.md). Đây là tên sản phẩm trên website; repository, định danh kỹ thuật và tên đề tài khóa luận giữ nguyên.
 
-> Tài khoản: [lưu hash qua restart và đổi mật khẩu trên website](docs/auth/PASSWORDS.md). Lần đầu chưa có hash: chạy `python tools/manage_credentials.py --role admin` để nhập kín, rồi `python run.py`. Không còn in mật khẩu tạm.
+> Tài khoản: [tài khoản, migration, MFA và xuất CSV/XLSX](docs/ACCOUNT_AND_EXCEL_EXPORT_REPORT.md). Lần đầu chưa có hash: chạy `python tools/manage_credentials.py --role admin` để nhập kín, rồi `python run.py`. Không còn in mật khẩu tạm.
 
 > Cỡ chữ mới: [18px mặc định, A− / A / A+ và báo cáo kiểm thử](docs/ui/TEXT_SIZE.md).
 
@@ -46,7 +46,7 @@ phát hiện 15 đường dẫn train/test tương đương sau chuẩn hóa enc
 - Phân tích chuỗi đường dẫn bằng Logistic Regression, ghi xác suất nghi vấn. AI **không cấp quyền truy cập**.
 - Lớp phòng vệ độc lập (`app/security.py`) từ chối đường dẫn vượt thư mục, đường dẫn tuyệt đối, đường dẫn Windows và liên kết tượng trưng. Trên Linux/POSIX dùng mở từng thành phần bằng directory fd và `O_NOFOLLOW`.
 - Ghi SQLite thời gian UTC, IP, đường dẫn, điểm AI, trạng thái, HTTP code, lý do, độ trễ.
-- Dashboard có đăng nhập bằng mật khẩu và biểu đồ Chart.js, frontend Bootstrap (có CSS dự phòng khi mất mạng).
+- Dashboard yêu cầu tên tài khoản, mật khẩu và MFA cho quản trị viên. Giao diện dùng Chart.js và Bootstrap với tài nguyên cục bộ.
 - Sinh dữ liệu mẫu có nhãn (`ml/generate_dataset.py`), huấn luyện Logistic Regression và so sánh với bộ quy tắc (`ml/train_model.py`).
 - Bài kiểm thử bằng Pytest và unittest, kể cả trường hợp **AI dự đoán sai lành tính nhưng yêu cầu vẫn phải bị chặn**.
 
@@ -69,9 +69,9 @@ python run.py
 
 Cách đơn giản hơn: **nhấp đúp `START_WINDOWS.bat`** để tự cài phụ thuộc, huấn luyện nếu chưa có model và khởi chạy website.
 
-Trước lần chạy đầu chưa có hash, chạy `python tools/manage_credentials.py --role admin`. Sau đó mở **http://127.0.0.1:5000** và đăng nhập bằng mật khẩu riêng đã đặt. Terminal không in mật khẩu. Hash hợp lệ được giữ qua restart; Admin đổi mật khẩu tại **Tài khoản · Đổi mật khẩu**.
+Trước lần chạy đầu chưa có hash, chạy `python tools/manage_credentials.py --role admin`. Sau đó mở **http://127.0.0.1:5000** và đăng nhập bằng username `admin`, mật khẩu riêng đã đặt và MFA. Terminal không in mật khẩu. Hash hợp lệ được giữ qua restart; Admin đổi mật khẩu tại **Tài khoản · Đổi mật khẩu**.
 
-Thiết lập lần đầu hoặc phục hồi bằng CLI có nhập kín (không đưa mật khẩu vào shell history):
+Thiết lập lần đầu bằng CLI có nhập kín. Sau migration, đổi mật khẩu trong giao diện tài khoản:
 
 ```powershell
 python tools/manage_credentials.py --role admin
@@ -177,7 +177,7 @@ ghi đè file đã tồn tại; hãy chọn tên output mới cho một dataset 
 
 - Chỉ chạy trên **localhost**, không công khai Internet; `debug=False`.
 - **Không** để người khác có quyền ghi trực tiếp vào `shared_files/`. Trên Windows, rủi ro race condition do symlink/reparse point vẫn có nếu thư mục bị người không tin cậy sửa trong lúc hệ thống hoạt động. Trên POSIX có biện pháp `O_NOFOLLOW` nhưng không thay thế kiểm soát quyền hệ điều hành.
-- Bản hiện hành lưu hash Argon2id, hỗ trợ tài khoản User/Admin, CSRF, giới hạn thử đăng nhập và bắt buộc TOTP cho Admin. Production phải dùng HTTPS, `SECRET_KEY` ổn định và khóa MFA riêng; xem `docs/h07/MFA_SECURITY.md` và `deploy/ubuntu/README.md`.
+- Bản hiện hành lưu hash Argon2id, hỗ trợ Super Admin, Admin, Auditor và User, CSRF, giới hạn thử đăng nhập và bắt buộc TOTP cho Admin. Production phải dùng HTTPS, `SECRET_KEY` ổn định và khóa MFA riêng; xem `docs/h07/MFA_SECURITY.md` và `deploy/ubuntu/README.md`.
 - Đừng giải mã URL nhiều lần ở tầng truy cập tệp. Flask đọc `request.args` đã giải mã URL query; bộ đặc trưng AI có thể phân tích biểu diễn khác nhưng chỉ cho mục đích cảnh báo.
 - Không tải các tệp mã nguồn/model `.joblib` không tin cậy. `joblib.load` có thể thực thi mã khi tải tệp độc hại.
 - Trong thực tế nên sử dụng **ID tệp do máy chủ phát sinh** thay vì cho phép nhập trực tiếp đường dẫn, nếu yêu cầu nghiệp vụ cho phép.

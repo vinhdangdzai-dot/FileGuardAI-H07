@@ -7,15 +7,13 @@ import os
 import re
 import secrets
 import time
-import csv
-import io
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
-from .passwords import check_password_hash, password_hash as hash_password, PasswordBusy
+from .passwords import PasswordBusy
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .database import (init_db, insert_log, recent_logs, summary, insert_security_event,
@@ -102,10 +100,17 @@ def create_app(config=None):
     configure_auth(app, BASE)
     root.mkdir(parents=True, exist_ok=True)
     init_db(Path(app.config['DATABASE']))
-    from .mfa import MFAService, MFARejected, MFARateLimited, Principal
+    from .mfa import MFAService, MFARejected, MFARateLimited
     from .mfa_keys import MFACryptoError
     from .mfa_views import bp as mfa_blueprint
     app.extensions['mfa']=MFAService(app)
+    from .account_store import bootstrap_accounts
+    app.config.setdefault('ROOT_ADMIN_DISPLAY_NAME', os.environ.get('ROOT_ADMIN_DISPLAY_NAME', 'Đặng Hữu Vinh'))
+    bootstrap_accounts(app)
+    app.config.pop('ADMIN_PASSWORD', None)
+    app.config.pop('ADMIN_PASSWORD_HASH', None)
+    app.config.pop('AUDITOR_PASSWORD_HASH', None)
+    app.config['BOOTSTRAP_PASSWORD'] = None
     app.register_blueprint(mfa_blueprint)
 
     @app.errorhandler(PasswordBusy)
@@ -177,6 +182,7 @@ def create_app(config=None):
             return None, 'error'
 
     admin_required = roles_required('admin')
+    report_required = roles_required('admin', 'auditor')
 
     @app.after_request
     def secure_headers(response):
@@ -206,7 +212,7 @@ def create_app(config=None):
 
     @app.get('/')
     def index():
-        documents=catalog(root,authenticated=session.get('role') in {'admin','auditor','user'})
+        documents=catalog(root,authenticated=session.get('role') in {'super_admin','admin','auditor','user'})
         return render_template('index.html', files=[r['path'] for r in documents],
                                document_access={r['path']:r['visibility'] for r in documents},
                                model_ready=predictor is not None)
@@ -226,7 +232,7 @@ def create_app(config=None):
         context={'path_outcome':'rejected','visibility':'unknown','access_outcome':'not_applicable'}
         decision_source='ips_policy'
         policy_code = None
-        authenticated=session.get('role') in {'admin','auditor','user'}
+        authenticated=session.get('role') in {'super_admin','admin','auditor','user'}
         try:
             if len(request.args.getlist('path')) != 1:
                 raise RejectedPath('Yêu cầu phải có đúng một tham số path')
@@ -297,10 +303,10 @@ def create_app(config=None):
     @app.post('/api/v1/analyze')
     def analyze_path_api():
         role=session.get('role')
-        if role not in {'admin','auditor','user'}:
+        if role not in {'super_admin','admin','auditor','user'}:
             return jsonify(error='authentication_required'),401
         from .account_store import take_rate
-        subject=str(session.get('user_id') or ('legacy:'+role))
+        subject=str(session['user_id'])
         ip=request.remote_addr or 'unknown'
         if not take_rate(app.config['DATABASE'],'api_analyze',subject+':'+ip,analyze_rate_limit,60):
             return jsonify(error='rate_limited'),429,{'Retry-After':'60'}
@@ -325,7 +331,7 @@ def create_app(config=None):
         duration=(time.perf_counter()-started)*1000
         from .database import insert_analysis_event
         try:
-            event_id=insert_analysis_event(app.config['DATABASE'],ip,role,request.path,raw,indicators,
+            event_id=insert_analysis_event(app.config['DATABASE'],ip,'admin' if role=='super_admin' else role,request.path,raw,indicators,
                                            score,label,action,status,reason,source,enforcement_mode,duration)
         except (sqlite3.Error,ValueError):
             app.logger.exception('Cannot persist API analysis event')
@@ -343,113 +349,35 @@ def create_app(config=None):
             if failed_login_count(app.config['DATABASE'], ip, since) >= app.config['LOGIN_MAX_FAILURES']:
                 insert_security_event(app.config['DATABASE'], ip, 'anonymous', 'login_throttled')
                 return 'Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau.', 429, {'Retry-After': str(app.config['LOGIN_WINDOW_SECONDS'])}
-            identifier=request.form.get('identifier','').strip()
-            if identifier:
-                from .account_store import authenticate,take_rate,identity,find
-                candidate=find(app.config['DATABASE'],identifier=identifier) if len(identifier)<=254 else None
-                rate_identity=candidate['username'] if candidate else identity(identifier)
-                if len(identifier)>254 or not take_rate(app.config['DATABASE'],'login_identity',rate_identity,5,300):
-                    insert_security_event(app.config['DATABASE'],ip,'anonymous','login_throttled')
-                    return 'Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau.',429,{'Retry-After':'300'}
-                account=authenticate(app.config['DATABASE'],identifier,request.form.get('password',''))
+            from .account_store import authenticate, clear_login_rate, identity, take_rate
+            identifier = identity(request.form.get('username', request.form.get('identifier', '')))
+            password = request.form.get('password', '')
+            if identifier and len(identifier) <= 32:
+                if not take_rate(app.config['DATABASE'], 'login_identity', identifier,
+                                 app.config['LOGIN_MAX_FAILURES'], app.config['LOGIN_WINDOW_SECONDS']):
+                    insert_security_event(app.config['DATABASE'], ip, 'anonymous', 'login_throttled')
+                    return render_template('error.html', code=429, message=localized_text(
+                        'Thử đăng nhập quá nhiều lần.', 'Too many login attempts.')), 429, {'Retry-After': '300'}
+                account = authenticate(app.config['DATABASE'], identifier, password)
                 if account:
-                    from .account_store import clear_login_rate
-                    clear_login_rate(app.config['DATABASE'],rate_identity)
-                    principal=app.extensions['mfa'].principal(user=account)
-                    if account['role']=='admin':
-                        app.extensions['mfa'].create_challenge(principal)
-                        insert_security_event(app.config['DATABASE'],ip,'anonymous','login_password_verified')
+                    clear_login_rate(app.config['DATABASE'], identifier)
+                    mfa = app.extensions['mfa']
+                    principal = mfa.principal(user=account)
+                    if mfa.requires_factor(principal):
+                        insert_security_event(app.config['DATABASE'], ip, 'anonymous', 'login_password_verified')
+                        mfa.create_challenge(principal)
                         return redirect(url_for('mfa.verify'))
-                    app.extensions['mfa'].grant_password_session(principal,ip)
-                    return redirect(url_for('accounts.profile'))
-                insert_security_event(app.config['DATABASE'],ip,'anonymous','login_failed')
-                flash('Thông tin đăng nhập không hợp lệ.','danger')
-                return render_template('login.html')
-            role = request.form.get('role', 'admin')
-            if role in {'admin','auditor'}:
-                from .account_store import take_rate
-                if not take_rate(app.config['DATABASE'],'login_identity','legacy:'+role,5,300):
-                    insert_security_event(app.config['DATABASE'],ip,'anonymous','login_throttled')
-                    return render_template('error.html',code=429,message='Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau.'),429,{'Retry-After':'300'}
-            try:
-                password_hash = app.extensions['credentials'].current(role) if role in {'admin','auditor'} else None
-            except (OSError, ValueError):
-                return render_template('error.html',code=503,message='Kho thông tin xác thực tạm thời không khả dụng.'),503
-            supplied_password = request.form.get('password', '')
-            if len(supplied_password) <= 128 and password_hash and check_password_hash(password_hash, supplied_password):
-                from .account_store import clear_login_rate
-                clear_login_rate(app.config['DATABASE'],'legacy:'+role)
-                # Persist the authentication event BEFORE granting a role.
-                try:
-                    password_hash=app.extensions['credentials'].upgrade(role,password_hash,supplied_password)
-                except OSError:
-                    app.logger.warning('Credential algorithm upgrade deferred')
-                except ValueError:
-                    raise MFARejected('Credentials changed') from None
-                principal=Principal('legacy:'+role,role,app.extensions['credentials'].version(role,password_hash))
-                if role=='admin':
-                    app.extensions['mfa'].create_challenge(principal)
-                    insert_security_event(app.config['DATABASE'],ip,'anonymous','login_password_verified')
-                    return redirect(url_for('mfa.verify'))
-                app.extensions['mfa'].grant_password_session(principal,ip)
-                return redirect(url_for('index'))
+                    mfa.grant_password_session(principal, ip)
+                    return redirect(url_for('dashboard' if principal.role == 'auditor' else 'accounts.profile'))
             insert_security_event(app.config['DATABASE'], ip, 'anonymous', 'login_failed')
-            flash('Sai mật khẩu quản trị.')
+            flash(localized_text('Thông tin đăng nhập không hợp lệ.', 'Invalid login credentials.'), 'danger')
         return render_template('login.html')
 
     @app.route('/account/password', methods=['GET', 'POST'])
-    @roles_required('admin','auditor','user')
+    @roles_required('admin', 'auditor', 'user')
     def change_password():
-        if session.get('user_id'):
-            from .account_views import change_password as account_change_password
-            return account_change_password()
-        if session.get('role')!='admin':abort(403)
-        from .credential_store import credential_lock, atomic_hash_write
-        from .database import failed_password_change_count
-        error, status, committed = None, 200, False
-        if request.method == 'POST':
-            ip = request.remote_addr or 'unknown'
-            window = app.config['PASSWORD_CHANGE_WINDOW_SECONDS']
-            since = (datetime.now(timezone.utc)-timedelta(seconds=window)).isoformat(timespec='seconds')
-            if failed_password_change_count(app.config['DATABASE'],ip,since) >= app.config['PASSWORD_CHANGE_MAX_FAILURES']:
-                insert_security_event(app.config['DATABASE'],ip,'admin','password_change_throttled')
-                return render_template('change_password.html',error='Thử quá nhiều lần. Vui lòng thử lại sau.'),429,{'Retry-After':str(window)}
-            current = request.form.get('current_password','')
-            new = request.form.get('new_password','')
-            confirmation = request.form.get('confirm_password','')
-            try:
-                with credential_lock(app.config['ADMIN_HASH_FILE']):
-                    # Recheck under the cross-process lock; no stale worker may
-                    # overwrite a concurrent password change with old credentials.
-                    if len(current)>128 or not check_password_hash(app.extensions['credentials'].current('admin'),current):
-                        error,status = 'Mật khẩu hiện tại không đúng.',403
-                    elif not 6 <= len(new) <= 128 or new != confirmation:
-                        error,status = 'Mật khẩu mới cần 6–128 ký tự và xác nhận trùng khớp.',400
-                    elif check_password_hash(app.extensions['credentials'].current('admin'),new):
-                        error,status = 'Hãy chọn mật khẩu khác mật khẩu hiện tại.',400
-                    if error:
-                        insert_security_event(app.config['DATABASE'],ip,'admin','password_change_failed')
-                    else:
-                        # Fail before mutation if the audit store is unavailable.
-                        insert_security_event(app.config['DATABASE'],ip,'admin','password_change_requested')
-                        atomic_hash_write(app.config['ADMIN_HASH_FILE'],hash_password(new))
-                        committed = True
-            except OSError:
-                if not committed:
-                    insert_security_event(app.config['DATABASE'],ip,'admin','password_change_write_failed')
-                    return render_template('change_password.html',error='Không thể lưu thay đổi. Mật khẩu hiện có vẫn được giữ nguyên.'),503
-                app.logger.error('Password changed; credential lock release unavailable')
-            if not error:
-                session.clear()
-                try:
-                    insert_security_event(app.config['DATABASE'],ip,'admin','password_change_success')
-                except sqlite3.Error:
-                    # File commit already happened: never report the old password
-                    # as active or silently roll back the revocation.
-                    app.logger.error('Password changed; success audit unavailable')
-                flash('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.','success')
-                return redirect(url_for('login'))
-        return render_template('change_password.html',error=error),status
+        from .account_views import change_password as account_change_password
+        return account_change_password()
 
     @app.post('/logout')
     @roles_required('admin', 'auditor','user')
@@ -475,7 +403,7 @@ def create_app(config=None):
 
     @app.get('/admin',endpoint='admin_entry')
     @app.get('/dashboard')
-    @admin_required
+    @report_required
     def dashboard():
         try:
             filters = dashboard_filters(request.args)
@@ -492,7 +420,7 @@ def create_app(config=None):
                                enforcement_mode=enforcement_mode)
 
     @app.get('/dashboard/overview-metrics')
-    @admin_required
+    @report_required
     def overview_metrics():
         from .database import download_statistics
         try:
@@ -510,7 +438,7 @@ def create_app(config=None):
         return value
 
     @app.get('/dashboard/threat-logs')
-    @admin_required
+    @report_required
     def threat_logs():
         from .database import DECISION_SOURCES,paginated_logs
         from types import SimpleNamespace
@@ -523,7 +451,7 @@ def create_app(config=None):
         return render_template('threat_logs.html',logs=data,sources=sorted(DECISION_SOURCES))
 
     @app.get('/dashboard/ai-detection')
-    @admin_required
+    @report_required
     def ai_detection():
         from .database import DECISION_SOURCES,paginated_logs
         from types import SimpleNamespace
@@ -551,7 +479,7 @@ def create_app(config=None):
                                enforcement_mode=enforcement_mode)
 
     @app.get('/dashboard/events/<int:event_id>')
-    @admin_required
+    @report_required
     def event_detail(event_id):
         from .database import connect
         from contextlib import closing
@@ -583,7 +511,7 @@ def create_app(config=None):
         return render_template('documents.html',documents=documents)
 
     @app.get('/admin/ips')
-    @admin_required
+    @report_required
     def application_ips():
         from .database import ips_statistics
         return render_template('ips.html', ips=ips_statistics(app.config['DATABASE']),
@@ -614,7 +542,7 @@ def create_app(config=None):
             row['source'] = event['decision_source']
 
     @app.get('/dashboard/alerts')
-    @admin_required
+    @report_required
     def alert_manager():
         from contextlib import closing
         from .database import connect
@@ -640,7 +568,7 @@ def create_app(config=None):
         with closing(connect(app.config['DATABASE'])) as db,db:
             if not db.execute('UPDATE alerts SET state=? WHERE id=?',(state,alert_id)).rowcount:abort(404)
             db.execute('INSERT INTO security_events(created_at,client_ip,actor_role,event) VALUES(?,?,?,?)',
-                       (datetime.now(timezone.utc).isoformat(timespec='seconds'),request.remote_addr or 'unknown','admin',f'alert:{alert_id}:state:{state}'))
+                       (datetime.now(timezone.utc).isoformat(timespec='seconds'),request.remote_addr or 'unknown',session['role'],f'alert:{alert_id}:state:{state}'))
         return redirect(url_for('alert_manager'))
 
     @app.post('/dashboard/alerts/settings')
@@ -653,11 +581,11 @@ def create_app(config=None):
         with closing(connect(app.config['DATABASE'])) as db,db:
             db.execute('INSERT INTO alert_settings VALUES(1,?) ON CONFLICT(id) DO UPDATE SET notifications=excluded.notifications',(int(value),))
             db.execute('INSERT INTO security_events(created_at,client_ip,actor_role,event) VALUES(?,?,?,?)',
-                       (datetime.now(timezone.utc).isoformat(timespec='seconds'),request.remote_addr or 'unknown','admin','alert_notifications:'+value))
+                       (datetime.now(timezone.utc).isoformat(timespec='seconds'),request.remote_addr or 'unknown',session['role'],'alert_notifications:'+value))
         return redirect(url_for('alert_manager'))
 
     @app.get('/dashboard/alerts/feed')
-    @admin_required
+    @report_required
     def alert_feed():
         from contextlib import closing
         from .database import connect
@@ -677,35 +605,61 @@ def create_app(config=None):
                 'cursor':items[-1]['id'] if items else latest}
 
     @app.post('/dashboard/logs/export')
-    @roles_required('admin')
+    @report_required
     def export_logs():
-        fields = ['id', 'created_at', 'client_ip', 'requested_path', 'ml_score', 'ml_label', 'action', 'http_status', 'reason', 'decision_source', 'duration_ms']
-        buffer = io.StringIO(newline='')
-        writer = csv.writer(buffer)
-        writer.writerow(fields)
+        from contextlib import closing
+        from .alerts import alert_filter
+        from .database import connect, threat_log_query, where_clause
+        from .exports import download_report, export_filters
+
+        scope = request.form.get('scope', 'dashboard')
+        filters = export_filters()
+        fields = ('id', 'created_at', 'client_ip', 'requested_path', 'ml_score', 'ml_label',
+                  'action', 'http_status', 'reason', 'decision_source', 'duration_ms')
+        name = 'access_logs'
+        order = ' ORDER BY julianday(l.created_at) DESC,l.id DESC'
         try:
-            if request.form.get('scope') == 'threat_logs':
-                from .database import paginated_logs
-                filters = {key: request.form.get(key, '') for key in ('query','action','ml_label','source')}
-                rows = []
-                for page in range(1, 6):
-                    result = paginated_logs(app.config['DATABASE'], page=page, per_page=100, **filters)
-                    rows.extend(result['items'])
-                    if page >= result['pages']:
-                        break
+            if scope in {'threat_logs', 'ai_detection', 'ips'}:
+                joins, where, params = threat_log_query(**{
+                    key: filters.get(key, '') for key in ('query', 'action', 'ml_label', 'source')})
+                if scope == 'ips':
+                    joins += ' LEFT JOIN download_context c ON c.event_id=l.id'
+                    where = " WHERE l.action='BLOCK' AND (s.source='ips_policy' OR (s.source IS NULL AND c.path_outcome='rejected'))"
+                    params = []
+                    name = 'path_traversal_prevention'
+                if scope == 'ai_detection':
+                    name = 'ai_detection'
+                query = 'SELECT l.*,s.source AS decision_source,t.ids_ms,t.ips_ms,t.total_ms' + joins + where + order
+                fields += ('ids_ms', 'ips_ms', 'total_ms')
+            elif scope == 'dashboard':
+                where, params = where_clause(**dashboard_filters(filters))
+                query = """SELECT access_logs.*,s.source AS decision_source FROM access_logs
+                           LEFT JOIN decision_sources s ON s.event_id=access_logs.id""" + where
+                query += ' ORDER BY julianday(access_logs.created_at) DESC,access_logs.id DESC'
+            elif scope == 'alerts':
+                where, params = alert_filter(filters.get('state', ''), filters.get('priority', ''))
+                query = """SELECT a.id,a.created,a.updated,a.priority,a.rule,a.state,a.occurrences,
+                           a.first_event_id,a.last_event_id,l.action,l.ml_score,l.duration_ms FROM
+                           (SELECT * FROM alerts""" + where + """) a
+                           LEFT JOIN access_logs l ON l.id=a.last_event_id ORDER BY a.id DESC"""
+                name = 'security_alerts'
+                fields = ('id', 'created', 'updated', 'priority', 'rule', 'state', 'occurrences',
+                          'first_event_id', 'last_event_id', 'action', 'ml_score', 'duration_ms')
+            elif scope == 'security_events':
+                fields = ('id', 'created_at', 'client_ip', 'actor_role', 'event')
+                query, params = 'SELECT id,created_at,client_ip,actor_role,event FROM security_events ORDER BY id DESC', []
+                name = 'security_events'
             else:
-                rows = recent_logs(app.config['DATABASE'], 500, **dashboard_filters(request.form))
+                abort(400)
         except ValueError:
             abort(400)
-        for row in rows:
-            writer.writerow([("'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value)
-                             if isinstance(value := row[k], str) else value for k in fields])
-        insert_security_event(app.config['DATABASE'], request.remote_addr or 'unknown', 'admin', 'logs_exported')
-        return send_file(io.BytesIO(buffer.getvalue().encode('utf-8-sig')), as_attachment=True,
-                         download_name='access_logs.csv', mimetype='text/csv')
+        with closing(connect(app.config['DATABASE'])) as db:
+            response = download_report(name, fields, db.execute(query, params))
+        insert_security_event(app.config['DATABASE'], request.remote_addr or 'unknown', session['role'], 'logs_exported')
+        return response
 
     @app.get('/dashboard/ai-training')
-    @admin_required
+    @report_required
     def ai_training():
         page = None
         try:
@@ -733,31 +687,62 @@ def create_app(config=None):
                                run=folder.name if folder else None)
 
     @app.post('/dashboard/ai-training/export')
-    @admin_required
+    @report_required
     def export_training():
+        from .exports import download_report, export_filters
+        from .training_view import dataset_selection
         kind = request.form.get('kind')
+        filters = export_filters()
         if kind == 'dataset':
             try:
                 records = read_dataset(app.config['TRAINING_DATA_PATH'])
             except (OSError, ValueError, UnicodeError):
                 abort(404)
+            try:
+                records = (row for _, row in dataset_selection(
+                    records, filters.get('q', '').strip(), filters.get('label', ''), filters.get('family', '')))
+            except ValueError:
+                abort(400)
             columns = ['path', 'label', 'family']
         elif kind in {'v1', 'v2'}:
             metadata = inspect_models(predictor, app.config['EXPERIMENTAL_MODEL_PATH'])[kind]
             if metadata is None:
                 abort(404)
             records, columns = metadata['weights'], ['feature', 'coefficient', 'train_mean', 'train_scale']
+        elif kind == 'evaluation':
+            runs = [filters['run']] if filters.get('run') else [
+                item['run'] for item in evaluation_history(app.config['EVALUATION_ROOT'])]
+            columns = ['run', 'dataset', 'method', 'samples', 'accuracy', 'precision', 'recall', 'f1',
+                       'tn', 'fp', 'fn', 'tp', 'median_batch_ms', 'p95_batch_ms', 'amortized_us_per_path']
+            records = []
+            for run in runs:
+                data, folder = evaluation_data(run)
+                if not data:
+                    if filters.get('run'):
+                        abort(404)
+                    continue
+                methods = ('logistic_regression', 'improved_logistic_regression', 'regex')
+                datasets = data.get('datasets') or {'holdout': {
+                    'samples': data['test_samples'], 'models': {k: data[k] for k in methods if k in data},
+                    'timing': data['timing']}}
+                for label, dataset in datasets.items():
+                    for method, timing_key in zip(methods, ('lr_end_to_end', 'improved_end_to_end', 'regex_end_to_end')):
+                        result = dataset['models'].get(method)
+                        if not result:
+                            continue
+                        (tn, fp), (fn, tp) = result['confusion_matrix']
+                        timing = dataset.get('timing', {}).get(timing_key, {})
+                        row = dict(run=folder.name, dataset=label, method=method, samples=dataset['samples'],
+                                   tn=tn, fp=fp, fn=fn, tp=tp)
+                        row.update({key: result[key] for key in ('accuracy', 'precision', 'recall', 'f1')})
+                        row.update({key: timing.get(key) for key in columns[-3:]})
+                        records.append(row)
         else:
             abort(400)
-        buffer = io.StringIO(newline='')
-        writer = csv.DictWriter(buffer, fieldnames=columns)
-        writer.writeheader()
-        for row in records:
-            writer.writerow({k: ("'" + v if isinstance(v, str) and v.lstrip().startswith(('=', '+', '-', '@')) else v)
-                             for k, v in row.items()})
-        insert_security_event(app.config['DATABASE'], request.remote_addr or 'unknown', 'admin', 'training_csv_exported')
-        return send_file(io.BytesIO(buffer.getvalue().encode('utf-8-sig')), as_attachment=True,
-                         download_name=f'{kind}.csv', mimetype='text/csv')
+        response = download_report(kind, columns, records)
+        insert_security_event(app.config['DATABASE'], request.remote_addr or 'unknown', session['role'],
+                              f'training_{"csv" if request.form.get("format", "csv") == "csv" else "xlsx"}_exported')
+        return response
 
     @app.get('/health')
     def health():
@@ -785,7 +770,7 @@ def create_app(config=None):
             return None, None
 
     @app.get('/dashboard/ai-evaluation')
-    @admin_required
+    @report_required
     def ai_evaluation():
         data, folder = evaluation_data(request.args.get('run'))
         return render_template('ai_evaluation.html', evaluation=data,
@@ -793,7 +778,7 @@ def create_app(config=None):
                                history=evaluation_history(app.config['EVALUATION_ROOT']))
 
     @app.get('/dashboard/ai-evaluation/chart/<name>')
-    @admin_required
+    @report_required
     def ai_evaluation_chart(name):
         if name not in {'confusion_matrix.png', 'metrics.png', 'latency.png'}:
             abort(404)

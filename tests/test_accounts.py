@@ -40,7 +40,7 @@ def register(client,username='alice',email='alice@example.test',**extra):
 
 
 def login(client,identifier='alice',password=OLD,**extra):
-    return post(client,'/login',dict(identifier=identifier,password=password,**extra))
+    return post(client,'/login',dict(username=identifier,password=password,**extra))
 
 
 def query(app,sql,params=()):
@@ -61,12 +61,12 @@ def issued_token(app,client,mailbox,include_response=False):
 def test_registration_hash_identity_login_and_legacy_access(setup):
     app,client,_,_=setup
     assert register(client).status_code==302
-    row=query(app,'SELECT username,email,password_hash,role FROM auth_users')[0]
+    row=query(app,'SELECT username,email,password_hash,role FROM auth_users WHERE legacy_subject IS NULL')[0]
     assert row[:2]==('alice','alice@example.test') and row[3]=='user'
     assert row[2].startswith('$argon2id$') and check_password_hash(row[2],OLD)
     assert register(client,'bravo','bravo@example.test').status_code==302
-    assert query(app,'SELECT password_hash FROM auth_users')[1][0]!=row[2]
-    assert login(client,'ALICE@EXAMPLE.TEST',role='admin').status_code==302
+    assert query(app,'SELECT password_hash FROM auth_users WHERE legacy_subject IS NULL')[1][0]!=row[2]
+    assert login(client,'ALICE',role='admin').status_code==302
     with client.session_transaction() as session:assert session['role']=='user' and not session['is_admin']
     assert client.get('/account').status_code==200
     for path in ['/dashboard','/admin/accounts','/dashboard/alerts','/dashboard/ai-training','/dashboard/ai-evaluation']:
@@ -74,14 +74,14 @@ def test_registration_hash_identity_login_and_legacy_access(setup):
     assert client.get('/download?path=ok.txt').data==b'PUBLIC'
     assert client.get('/download?path=../secret').status_code==403
     assert post(client,'/logout',{}).status_code==302
-    assert post(client,'/login',{'role':'admin','password':ADMIN}).status_code==302
+    assert post(client,'/login',{'username':'admin','password':ADMIN}).status_code==302
     assert client.get('/dashboard').status_code==200
 
 
 def test_invalid_signed_account_session_is_cleared_without_server_error(setup):
     app,client,_,_=setup
     assert register(client).status_code==302
-    user_id=query(app,'SELECT id FROM auth_users')[0][0]
+    user_id=query(app,'SELECT id FROM auth_users WHERE legacy_subject IS NULL')[0][0]
     for value,version in [(2**100,'invalid'),('1','invalid'),(user_id,'không-ascii')]:
         with client.session_transaction() as state:
             state.clear();state.update(user_id=value,role='user',_credential_version=version)
@@ -96,7 +96,7 @@ def test_registration_validation_role_escalation_csrf_and_rate(setup):
     assert register(client,role='admin').status_code==400
     assert register(client,username="a' OR 1=1--").status_code==400
     for name in ['admin','auditor']:assert register(client,username=name).status_code==400
-    assert query(app,'SELECT COUNT(*) FROM auth_users')==[(0,)]
+    assert query(app,'SELECT COUNT(*) FROM auth_users WHERE legacy_subject IS NULL')==[(0,)]
     assert register(client).status_code==302
     assert register(client,'bobby','bobby@example.test').status_code==429
 
@@ -108,7 +108,7 @@ def test_profile_xss_no_role_or_email_changes(setup):
     assert b'&lt;script&gt;' in page.data and b'<script>alert(1)</script>' not in page.data
     for data in [{'role':'admin'},{'email':'other@example.test'},{'active':'1'}]:
         assert post(client,'/account',{'display_name':'safe',**data}).status_code==400
-    assert query(app,'SELECT role,email FROM auth_users')==[('user','alice@example.test')]
+    assert query(app,'SELECT role,email FROM auth_users WHERE legacy_subject IS NULL')==[('user','alice@example.test')]
 
 
 def test_login_failure_bruteforce_and_fixation(setup):
@@ -136,7 +136,7 @@ def test_change_password_revokes_other_sessions_and_survives_restart(setup):
     newer=create_app(cfg)
     try:
         assert login(newer.test_client(),password=NEW).status_code==302
-        assert query(newer,'SELECT COUNT(*) FROM auth_users')==[(1,)]
+        assert query(newer,'SELECT COUNT(*) FROM auth_users WHERE legacy_subject IS NULL')==[(1,)]
     finally:newer.extensions['recovery_mail'].close()
 
 
@@ -162,13 +162,13 @@ def test_expired_reset_token_rejected(setup,monkeypatch):
     expires=query(app,'SELECT expires FROM auth_reset_tokens')[0][0]
     monkeypatch.setattr(store,'clock',lambda:expires+1)
     assert post(client,'/reset-password',{'token':value,'new_password':NEW,'confirm_password':NEW}).status_code==400
-    assert check_password_hash(query(app,'SELECT password_hash FROM auth_users')[0][0],OLD)
+    assert check_password_hash(query(app,'SELECT password_hash FROM auth_users WHERE legacy_subject IS NULL')[0][0],OLD)
 
 
 def test_admin_lock_unlock_role_change_and_self_protection(setup):
     app,client,_,_=setup;register(client);login(client)
-    admin=app.test_client();post(admin,'/login',{'role':'admin','password':ADMIN})
-    target=query(app,'SELECT id FROM auth_users')[0][0]
+    admin=app.test_client();post(admin,'/login',{'username':'admin','password':ADMIN})
+    target=query(app,'SELECT id FROM auth_users WHERE legacy_subject IS NULL')[0][0]
     assert admin.post('/admin/accounts',data={'user_id':target,'action':'lock'}).status_code==403
     assert post(admin,'/admin/accounts',{'user_id':target,'action':'lock','current_password':'wrong'}).status_code==403
     assert post(admin,'/admin/accounts',{'user_id':target,'action':'lock','current_password':ADMIN}).status_code==302
@@ -177,11 +177,13 @@ def test_admin_lock_unlock_role_change_and_self_protection(setup):
     assert post(admin,'/admin/accounts',{'user_id':target,'action':'unlock','current_password':ADMIN}).status_code==302
     assert post(admin,'/admin/accounts',{'user_id':target,'action':'role','role':'auditor','current_password':ADMIN}).status_code==302
     assert login(client).status_code==302
-    assert client.get('/dashboard').status_code==403 and client.get('/admin/accounts').status_code==403
+    assert client.get('/dashboard').status_code==200 and client.get('/admin/accounts').status_code==403
     assert post(admin,'/admin/accounts',{'user_id':target,'action':'role','role':'admin','current_password':ADMIN}).status_code==302
     assert login(client).status_code==302 and client.get('/dashboard').status_code==200
     assert post(client,'/admin/accounts',{'user_id':target,'action':'lock','current_password':OLD}).status_code==409
-    assert post(admin,'/admin/accounts',{'user_id':target,'action':'lock','current_password':ADMIN}).status_code==409
+    assert post(admin,'/admin/accounts',{'user_id':target,'action':'lock','current_password':ADMIN}).status_code==302
+    root = query(app, "SELECT id FROM auth_users WHERE username='admin'")[0][0]
+    assert post(admin,'/admin/accounts',{'user_id':root,'action':'lock','current_password':ADMIN}).status_code==409
 
 
 def test_legacy_hash_and_logs_preserved_by_migration(setup):

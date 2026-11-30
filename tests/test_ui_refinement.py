@@ -109,7 +109,7 @@ def test_password_toggle_cannot_submit_and_login_failure_remains_generic(ui):
     toggle=[attrs for tag,attrs in page.tags if tag=='button' and attrs.get('id')=='password-toggle'][0]
     assert toggle['type']=='button' and toggle['aria-controls']=='pw' and toggle['aria-pressed']=='false'
     csrf=[attrs['value'] for tag,attrs in page.tags if tag=='input' and attrs.get('name')=='csrf_token'][0]
-    response=client.post('/login',data={'role':'admin','password':'wrong-fixture-password','csrf_token':csrf})
+    response=client.post('/login',data={'username': 'admin', 'role':'admin','password':'wrong-fixture-password','csrf_token':csrf})
     assert response.status_code==200
     html=response.get_data(as_text=True)
     assert 'Đăng nhập không thành công' in html and 'role="alert"' in html
@@ -120,10 +120,10 @@ def test_password_toggle_cannot_submit_and_login_failure_remains_generic(ui):
 
 
 @pytest.mark.parametrize('role',[None,'auditor'])
-def test_run_selection_cannot_bypass_admin_authorization(ui,role):
+def test_run_selection_obeys_reporting_authorization(ui,role):
     _,client=ui
     if role:
         login(client,password='auditor-fixture-only',role=role)
     response=client.get('/dashboard/ai-evaluation',query_string={'run':RUNS[2]})
-    assert response.status_code==(403 if role else 302)
-    assert 'data-field="run"' not in response.get_data(as_text=True)
+    assert response.status_code=={'auditor':200, 'user':403, None:302}[role]
+    assert ('data-field="run"' in response.get_data(as_text=True)) == (role == 'auditor')

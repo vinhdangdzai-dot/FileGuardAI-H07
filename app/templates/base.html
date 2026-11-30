@@ -14,7 +14,7 @@
 <script defer src="{{url_for('static',filename='ui.js')}}"></script>
 <script defer src="{{url_for('static',filename='js/vietnam-time.js')}}"></script>
 <script defer src="{{url_for('static',filename='js/soc-shell.js')}}"></script></head>
-{% set management = request.endpoint in ['dashboard','admin_entry','threat_logs','ai_detection','admin_settings','application_ips','admin_documents','ai_evaluation','ai_training','change_password','event_detail','alert_manager','accounts.profile','accounts.manage','mfa.settings'] and session.get('role')=='admin' %}
+{% set management = request.endpoint in ['dashboard','admin_entry','threat_logs','ai_detection','admin_settings','application_ips','admin_documents','ai_evaluation','ai_training','change_password','event_detail','alert_manager','accounts.profile','accounts.manage','accounts.admin_audit','mfa.settings'] and session.get('role') in ['super_admin','admin','auditor'] %}
 <body class="{{'management-shell' if management else 'public-shell'}} {{'login-page' if request.endpoint=='login' else ''}}">
 <a class="skip-link" href="#main-content">{{tr('Đến nội dung chính')}}</a>
 {% if management %}{% include 'layouts/_sidebar.html' %}{% endif %}

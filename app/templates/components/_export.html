@@ -1,0 +1,20 @@
+{% macro export_options(scoped=true) %}
+<details class="export-menu">
+  <summary class="btn btn-outline-primary btn-sm">{{localized_text('Xuất dữ liệu','Export data')}}</summary>
+  <div class="export-controls">
+    {% if scoped %}<select name="selection" class="form-select" aria-label="{{localized_text('Phạm vi xuất','Export scope')}}">
+      <option value="filtered">{{localized_text('Theo bộ lọc hiện tại','Current filters')}}</option>
+      <option value="all">{{localized_text('Toàn bộ dữ liệu','All records')}}</option>
+    </select>{% endif %}
+    <button class="btn btn-outline-primary btn-sm" name="format" value="csv">CSV</button>
+    <button class="btn btn-outline-primary btn-sm" name="format" value="xlsx">Excel XLSX</button>
+  </div>
+</details>
+{% endmacro %}
+{% macro export_form(endpoint, fields, scoped=true) %}
+<form method="post" action="{{url_for(endpoint)}}" class="mt-2">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+  {% for key, value in fields.items() %}<input type="hidden" name="{{key}}" value="{{value if value is not none else ''}}">{% endfor %}
+  {{export_options(scoped)}}
+</form>
+{% endmacro %}

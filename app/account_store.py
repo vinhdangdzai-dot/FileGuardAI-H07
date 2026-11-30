@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
+from pathlib import Path
 import re
 import secrets
 import time
@@ -30,6 +31,67 @@ CREATE INDEX IF NOT EXISTS auth_reset_user ON auth_reset_tokens(user_id);
 CREATE TABLE IF NOT EXISTS auth_rate_limits(
  bucket TEXT PRIMARY KEY,count INTEGER NOT NULL,until REAL NOT NULL);
 INSERT OR IGNORE INTO auth_schema_versions VALUES(1,strftime('%Y-%m-%dT%H:%M:%SZ','now'));'''
+
+
+ROLES = ('super_admin', 'admin', 'auditor', 'user')
+PRIVILEGED = {'super_admin', 'admin'}
+
+
+def effective_role(row):
+    return 'super_admin' if row['is_super'] else row['role']
+
+
+def subject_for(row):
+    return row['legacy_subject'] or f"user:{row['id']}"
+
+
+def bootstrap_accounts(app):
+    """Import legacy hashes once, retaining the subjects that bind encrypted MFA."""
+    with closing(connect(app.config['DATABASE'])) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        columns = {r[1] for r in db.execute('PRAGMA table_info(auth_users)')}
+        for column, definition in {
+            'is_super': "INTEGER NOT NULL DEFAULT 0 CHECK(is_super IN (0,1) AND (is_super=0 OR role='admin'))",
+            'legacy_subject': 'TEXT',
+            'last_login_at': 'TEXT',
+        }.items():
+            if column not in columns:
+                db.execute(f'ALTER TABLE auth_users ADD COLUMN {column} {definition}')
+        db.execute('CREATE UNIQUE INDEX IF NOT EXISTS auth_legacy_subject ON auth_users(legacy_subject)')
+        db.execute("""CREATE TABLE IF NOT EXISTS account_admin_audit(
+            id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, actor TEXT NOT NULL,
+            actor_role TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL)""")
+        for operation in ('UPDATE OF role,is_super,active', 'DELETE'):
+            predicate = (" AND (NEW.is_super=0 OR NEW.active=0 OR NEW.role!='admin')"
+                         if operation.startswith('UPDATE') else '')
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS auth_last_super_{operation.split()[0].lower()}
+                BEFORE {operation} ON auth_users
+                WHEN OLD.is_super=1 AND OLD.active=1 {predicate}
+                 AND NOT EXISTS (SELECT 1 FROM auth_users WHERE active=1 AND is_super=1 AND id!=OLD.id)
+                BEGIN SELECT RAISE(ABORT,'Last active Super Admin'); END""")
+        from .auth import legacy_admin_hash
+        from .credential_store import read_hash, validate_hash
+
+        for role, name in (('admin', app.config['ROOT_ADMIN_DISPLAY_NAME']), ('auditor', 'Auditor')):
+            subject = f'legacy:{role}'
+            if db.execute('SELECT 1 FROM auth_users WHERE legacy_subject=?', (subject,)).fetchone():
+                continue
+            if role == 'admin':
+                hashed = legacy_admin_hash(app)
+            else:
+                path = Path(app.config['AUDITOR_HASH_FILE'])
+                hashed = read_hash(path) if path.is_file() else app.config.get('AUDITOR_PASSWORD_HASH')
+                if not hashed:
+                    continue
+                validate_hash(hashed)
+            now = stamp()
+            db.execute("""INSERT INTO auth_users
+                (username,email,display_name,password_hash,role,session_version,created_at,updated_at,is_super,legacy_subject)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (role, f'{role}@fileguard.invalid', display(name), hashed, role,
+                 secrets.token_urlsafe(32), now, now, int(role == 'admin'), subject))
+            db.execute('UPDATE auth_sessions SET revoked=1 WHERE subject=?', (subject,))
+            db.execute('UPDATE auth_mfa_challenges SET used=1 WHERE subject=?', (subject,))
 
 
 def migrate(path):
@@ -103,15 +165,17 @@ def clear_login_rate(path,identifier):
 
 
 def revoke_user_sessions(db,user_id):
-    subject='user:'+str(user_id)
+    row = db.execute('SELECT * FROM auth_users WHERE id=?', (user_id,)).fetchone()
+    subject = subject_for(row)
     db.execute('UPDATE auth_sessions SET revoked=1 WHERE subject=?',(subject,))
     db.execute('UPDATE auth_mfa_challenges SET used=1 WHERE subject=?',(subject,))
 
 
 def authenticate(path,identifier,password):
-    row=find(path,identifier=identifier)
+    with closing(connect(path)) as db:
+        row = db.execute('SELECT * FROM auth_users WHERE username=?', (identity(identifier),)).fetchone()
     valid=check_password_hash(row['password_hash'] if row else DUMMY_HASH,password if len(password)<=128 else '')
-    if not (valid and row and row['active']):return None
+    if not (valid and row and row['active'] and 0 < len(password) <= 128):return None
     if needs_upgrade(row['password_hash']):
         upgraded=password_hash(password)
         with closing(connect(path)) as db,db:
@@ -137,7 +201,7 @@ def issue_reset(path,identifier,ip,ttl=900):
     with closing(connect(path)) as db,db:
         db.execute('BEGIN IMMEDIATE')
         name=identity(identifier)
-        row=db.execute('SELECT * FROM auth_users WHERE (username=? OR email=?) AND active=1',(name,name)).fetchone()
+        row=db.execute('SELECT * FROM auth_users WHERE (username=? OR email=?) AND active=1 AND legacy_subject IS NULL',(name,name)).fetchone()
         audit(db,ip,'anonymous','password_reset_requested')
         if row:
             db.execute('UPDATE auth_reset_tokens SET used=1 WHERE user_id=?',(row['id'],))

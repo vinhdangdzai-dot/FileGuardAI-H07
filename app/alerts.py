@@ -50,13 +50,18 @@ def settings(con):
     return bool(row[0]) if row else True
 
 
-def listing(con,state='',priority='',page=1):
+def alert_filter(state='', priority=''):
     if state not in {'','new','seen','resolved'} or priority not in {'','high','medium'}:raise ValueError('Invalid alert filter')
-    if not 1<=page<=2147483647:raise ValueError('Invalid page')
     clauses=[];params=[]
     for key,value in [('state',state),('priority',priority)]:
         if value:clauses.append(key+'=?');params.append(value)
     where=' WHERE '+' AND '.join(clauses) if clauses else ''
+    return where, params
+
+
+def listing(con,state='',priority='',page=1):
+    if not 1<=page<=2147483647:raise ValueError('Invalid page')
+    where, params = alert_filter(state, priority)
     total=con.execute('SELECT COUNT(*) FROM alerts'+where,params).fetchone()[0]
     rows=[dict(r) for r in con.execute('SELECT * FROM alerts'+where+' ORDER BY id DESC LIMIT 50 OFFSET ?',params+[(page-1)*50])]
     return rows,total

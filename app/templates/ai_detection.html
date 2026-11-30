@@ -1,6 +1,7 @@
+{% from 'components/_export.html' import export_form, export_options with context %}
 {% extends 'base.html' %}{% block title %}{{localized_text('Phát hiện bằng AI','AI Detection')}} · CANH GÁC SỐ{% endblock %}
 {% from 'components/_empty_state.html' import empty_state %}
-{% block content %}
+{% block content %}{{export_form('export_logs', dict(scope='ai_detection', action=events.action, ml_label=events.ml_label, source=events.source))}}
 {% if global_ai_status.local.alert_code %}
 {% set model_alert = alert_message(global_ai_status.local.alert_code) %}
 <section class="notice mb-3"><span class="status {{model_alert.tone}}">{{model_alert.code}} · {{alert_label(model_alert.severity)}}</span> <strong>{{model_alert.title}}</strong><p>{{model_alert.description}} {{model_alert.recommendation}}</p></section>

@@ -29,7 +29,7 @@ def main():
             browser=p.chromium.launch(executable_path=str(ROOT/'.verification/chrome_for_testing/157.0.8103.78/chrome-win64/chrome.exe'),headless=True,args=['--disable-gpu'])
             context=browser.new_context(viewport={'width':1440,'height':1000})
             page=context.new_page();page.on('pageerror',lambda error:results['browser_errors'].append(str(error)))
-            page.goto(base+'/login');page.locator('#pw').fill(password);page.locator('button[type=submit]').click()
+            page.goto(base+'/login');page.locator('#username').fill('admin');page.locator('#pw').fill(password);page.locator('button[type=submit]').click()
             from tools.mfa_fixture import complete_browser
             complete_browser(page)
             page.wait_for_url(base+'/dashboard')

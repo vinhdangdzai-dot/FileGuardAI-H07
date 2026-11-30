@@ -1,3 +1,4 @@
+{% from 'components/_export.html' import export_form, export_options with context %}
 {% extends 'base.html' %}{% block title %}{{localized_text('Nhật ký bảo mật','Threat Logs')}} · CANH GÁC SỐ{% endblock %}
 {% from 'components/_empty_state.html' import empty_state %}
 {% block content %}
@@ -9,12 +10,7 @@
 <div><label class="form-label" for="source">{{tr('Nguồn quyết định')}}</label><select class="form-select" id="source" name="source"><option value="">{{tr('Tất cả')}}</option>{% for value in sources %}<option value="{{value}}" {{'selected' if logs.source==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="per_page">{{tr('Dòng / trang')}}</label><select class="form-select" id="per_page" name="per_page">{% for value in [25,50,100] %}<option value="{{value}}" {{'selected' if logs.per_page==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div></div>
 <div class="filter-actions"><button class="btn btn-primary">{{tr('Áp dụng bộ lọc')}}</button><a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a></div></form>
-<form method="post" action="{{url_for('export_logs')}}" class="mt-2">
-  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
-  <input type="hidden" name="scope" value="threat_logs">
-  {% for name,value in [('query',logs.query),('action',logs.action),('ml_label',logs.ml_label),('source',logs.source)] %}<input type="hidden" name="{{name}}" value="{{value}}">{% endfor %}
-  <button class="btn btn-outline-secondary btn-sm">{{localized_text('Xuất tối đa 500 kết quả CSV','Export up to 500 CSV results')}}</button>
-</form></section>
+{{export_form('export_logs', dict(scope='threat_logs', query=logs.query, action=logs.action, ml_label=logs.ml_label, source=logs.source))}}</section>
 <section class="panel"><div class="panel-header"><h2 class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2><span class="panel-caption">{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}}</span></div><div class="table-responsive" tabindex="0"><table class="table logs-table"><thead><tr><th>{{localized_text('Giờ Việt Nam','Vietnam Time')}}</th><th>{{localized_text('Sự kiện','Event')}}</th><th>IP</th><th>{{tr('Đường dẫn')}}</th><th>IDS</th><th>{{tr('Quyết định')}}</th><th>{{tr('Nguồn')}}</th><th>HTTP</th><th>{{tr('Tổng ms')}}</th><th>{{localized_text('Lý do','Reason')}}</th><th>{{localized_text('Chi tiết','Details')}}</th></tr></thead><tbody>
 {% for e in logs.items %}<tr><td class="time-cell">{{vietnam_format(e.created_at)}}</td><td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td><td class="path-cell">{{e.client_ip}}</td><td class="path-cell"><details>
 <summary><span class="log-path-preview">{{e.requested_path}}</span></summary>

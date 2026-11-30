@@ -64,11 +64,11 @@ def complete_mfa(client, response=None, **options):
     else:
         assert verified.status_code == 302 and verified.location.endswith('/dashboard')
     with client.session_transaction() as state:
-        assert state.get('role') == 'admin' and state.get('_auth_sid') and not state.get('_mfa_pending')
+        assert state.get('role') in {'admin', 'super_admin'} and state.get('_auth_sid') and not state.get('_mfa_pending')
     return response if response is not None else verified
 
 
 def login(client, password='test-only-secret', role='admin', identifier='', **options):
     token = csrf(client, **options)
-    response = client.post('/login', data={'password': password, 'role': role, 'identifier': identifier, 'csrf_token': token}, **options)
+    response = client.post('/login', data={'password': password, 'username': identifier or role, 'csrf_token': token}, **options)
     return complete_mfa(client, response, **options)

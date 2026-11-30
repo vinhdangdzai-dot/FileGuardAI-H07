@@ -28,7 +28,7 @@ def ip():
 @bp.route('/login/mfa', methods=['GET', 'POST'])
 def verify():
     if session.get('role') and not session.get('_mfa_pending'):
-        return redirect(url_for('mfa.settings' if session['role']=='admin' else 'accounts.profile'))
+        return redirect(url_for('mfa.settings' if session['role'] in {'admin', 'super_admin'} else 'accounts.profile'))
     try:
         mode, principal, secret = service().enrollment()
     except MFARejected:
@@ -41,7 +41,7 @@ def verify():
             codes = service().confirm(request.form.get('code', '').strip(), ip())
             if codes:
                 return render_template('mfa_codes.html', codes=codes)
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('accounts.profile' if session['role']=='user' else 'dashboard'))
         except MFARateLimited:
             error = 'Thử mã quá nhiều lần. Vui lòng chờ 5 phút và đăng nhập lại.'
             status = 429
@@ -78,23 +78,27 @@ def cancel():
 
 
 @bp.route('/account/mfa', methods=['GET', 'POST'])
-@roles_required('admin')
+@roles_required('admin', 'auditor', 'user')
 def settings():
     account = getattr(g, 'account', None)
-    principal = service().principal(user=account) if account is not None else service().principal(role='admin')
+    principal = service().principal(user=account)
     error = None
     status = 200
     if request.method == 'POST':
         if not take_rate(current_app.config['DATABASE'], 'mfa_settings', principal.subject, 5, 300):
             raise MFARateLimited()
-        stored = account['password_hash'] if account is not None else current_app.extensions['credentials'].current('admin')
-        if not check_password_hash(stored, request.form.get('current_password', '')):
-            insert_security_event(current_app.config['DATABASE'], ip(), 'admin', 'mfa_settings_reauth_failed')
+        stored = account['password_hash']
+        supplied = request.form.get('current_password', '')
+        if len(supplied) > 128 or not check_password_hash(stored, supplied):
+            insert_security_event(current_app.config['DATABASE'], ip(), principal.role, 'mfa_settings_reauth_failed')
             error = 'Không xác minh được yêu cầu đổi thiết bị xác thực.'
             status = 403
         else:
             try:
-                service().authorize_rotation(principal, request.form.get('code', '').strip(), ip())
+                if service().requires_factor(principal):
+                    service().authorize_rotation(principal, request.form.get('code', '').strip(), ip())
+                else:
+                    service().create_challenge(principal, purpose='setup')
                 return redirect(url_for('mfa.verify'))
             except MFARateLimited:
                 raise
@@ -103,4 +107,4 @@ def settings():
                 status = 403
     with closing(connect(current_app.config['DATABASE'])) as db:
         remaining = db.execute('SELECT COUNT(*) FROM auth_backup_codes WHERE subject=? AND used=0', (principal.subject,)).fetchone()[0]
-    return render_template('mfa_settings.html', remaining=remaining, error=error), status
+    return render_template('mfa_settings.html', remaining=remaining, error=error, enrolled=service().requires_factor(principal)), status

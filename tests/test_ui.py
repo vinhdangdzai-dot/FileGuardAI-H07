@@ -81,7 +81,7 @@ def test_dashboard_charts_match_filtered_actual_rows_and_escape(ui):
     assert 'status block' in html and 'id="sidebar"' in html
     assert 'Tối đa 30 ngày có yêu cầu gần nhất trong bộ lọc.' in html
     export = [attrs for tag,attrs in page.tags if tag=='form' and attrs.get('action')=='/dashboard/logs/export']
-    assert len(export)==1 and export[0]['method']=='post'
+    assert len(export)==2 and all(form['method']=='post' for form in export)
     assert any(tag=='input' and attrs.get('name')=='csrf_token' and attrs.get('value') for tag,attrs in page.tags)
     assert 'name="action" value="BLOCK"' in html
 
@@ -97,11 +97,12 @@ def test_empty_dashboard_has_no_invented_trend(ui):
 
 
 @pytest.mark.parametrize('path', ['/dashboard','/dashboard/ai-evaluation','/dashboard/ai-training'])
-def test_management_ui_is_not_exposed_to_guest_or_auditor(ui,path):
+def test_reporting_ui_requires_login_and_allows_auditor(ui,path):
     _, client = ui
     assert client.get(path).status_code == 302
     login(client,password='auditor-fixture-only',role='auditor')
-    assert client.get(path).status_code == 403
+    assert client.get(path).status_code == 200
+    assert client.get('/admin/accounts').status_code == 403
 
 
 def test_training_label_chart_uses_csv_not_demo_numbers(ui):
@@ -140,7 +141,7 @@ def test_login_csrf_and_error_state_are_preserved(ui):
     page = Page(html)
     assert any(tag=='input' and attrs.get('name')=='csrf_token' and attrs.get('value') for tag,attrs in page.tags)
     assert any(tag=='input' and attrs.get('type')=='password' and attrs.get('autocomplete')=='current-password' for tag,attrs in page.tags)
-    assert client.post('/login',data={'role':'admin','password':'ui-fixture-secret'}).status_code == 403
+    assert client.post('/login',data={'username': 'admin', 'role':'admin','password':'ui-fixture-secret'}).status_code == 403
     response = client.get('/download?path=missing.txt')
     assert response.status_code==404 and 'Không tìm thấy tệp' in response.get_data(as_text=True)
 

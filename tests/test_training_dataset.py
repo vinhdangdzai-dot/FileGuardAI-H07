@@ -97,7 +97,7 @@ def test_full_export_csrf_and_roles(browser):
     assert response.status_code==200
     rows=list(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig'))))
     assert len(rows)==10000 and {r['label'] for r in rows}=={'0','1'}
-    for role,status in [('auditor',403),(None,302)]:
+    for role,status in [('auditor',200),(None,302)]:
         with client.session_transaction() as session:
             session.clear()
         if role:login(client,password='auditor-fixture-only',role='auditor')

@@ -68,7 +68,7 @@ def test_fully_authenticated_roles_can_read_restricted_documents(lab,role):
     assert client.get('/download',query_string={'path':'restricted/báo cáo.txt'}).data==b'PRIVATE-UNICODE'
     assert b'restricted/internal.txt' in client.get('/').data
     assert client.get('/download?path=restricted/not-present.txt').status_code==404
-    assert client.get('/admin').status_code==(200 if role=='admin' else 403)
+    assert client.get('/admin').status_code==(200 if role in {'admin','auditor'} else 403)
     assert client.get('/admin/documents').status_code==(200 if role=='admin' else 403)
 
 
@@ -76,7 +76,7 @@ def test_admin_first_factor_does_not_grant_restricted_access(lab):
     app,client,_=lab
     import re
     token=re.search(rb'name="csrf_token" value="([^"]+)"',client.get('/login').data)[1].decode()
-    assert client.post('/login',data={'csrf_token':token,'password':PASSWORD}).location.endswith('/login/mfa')
+    assert client.post('/login',data={'username': 'admin', 'csrf_token':token,'password':PASSWORD}).location.endswith('/login/mfa')
     assert client.get('/admin').status_code==302
     assert client.get('/download?path=restricted/internal.txt').status_code==403
     with client.session_transaction() as state:assert 'role' not in state

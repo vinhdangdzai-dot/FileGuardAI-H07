@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from urllib.parse import urlencode
@@ -80,16 +81,18 @@ def main():
         process,port=start()
         try:
             if cycle==1:
-                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'password':old})
+                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'username':'admin','password':old})
                 check('First process accepts original password',status==302)
                 complete_mfa(port)
                 status,_=request(port,'/account/password',{'csrf_token':token(port,'/account/password'),'current_password':old,'new_password':new,'confirm_password':new})
                 check('First process commits new password',status==302)
-                check('Hash contains new password only through verification',check_password_hash((scope/'admin_password.hash').read_text().strip(),new))
+                with closing(sqlite3.connect(scope/'audit.sqlite3')) as db:
+                    current = db.execute("SELECT password_hash FROM auth_users WHERE username='admin'").fetchone()[0]
+                check('SQLite hash verifies new password',check_password_hash(current,new))
             else:
-                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'password':old})
+                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'username':'admin','password':old})
                 check('Restart rejects old password',status==200)
-                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'password':new})
+                status,_=request(port,'/login',{'csrf_token':token(port,'/login'),'username':'admin','password':new})
                 check('Restart accepts persisted new password',status==302)
                 complete_mfa(port)
                 check('Restart grants dashboard after valid login',request(port,'/dashboard')[0]==200)

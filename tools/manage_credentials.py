@@ -5,6 +5,7 @@ from getpass import getpass
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import uuid
 import sys
 
@@ -31,8 +32,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--role', choices=('admin', 'auditor'), default='admin')
     args = parser.parse_args()
+    database = ROOT / 'instance' / 'events.sqlite3'
+    if database.is_file():
+        from contextlib import closing
+        with closing(sqlite3.connect(database.as_uri()+'?mode=ro', uri=True)) as db:
+            columns = {row[1] for row in db.execute('PRAGMA table_info(auth_users)')}
+            if 'legacy_subject' in columns and db.execute(
+                    'SELECT 1 FROM auth_users WHERE legacy_subject=?', (f'legacy:{args.role}',)).fetchone():
+                raise SystemExit('This account uses SQLite. Change its password in the account UI.')
     password = getpass('New password (6-128 characters): ')
     if password != getpass('Confirm password: '):
         raise SystemExit('Confirmation does not match')
     store_password(password, ROOT / 'instance' / (args.role + '_password.hash'))
-    print('Hash saved. Active servers reload it on request; prior role sessions are revoked.')
+    print('Bootstrap hash saved. SQLite imports it on first startup.')

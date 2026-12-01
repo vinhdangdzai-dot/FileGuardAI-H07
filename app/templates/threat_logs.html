@@ -3,14 +3,18 @@
 {% from 'components/_empty_state.html' import empty_state %}
 {% block content %}
 <header class="page-heading"><div><span class="eyebrow">{{localized_text('SOC / NHẬT KÝ BẢO MẬT','SOC / THREAT LOGS')}}</span><h1>{{tr('Nhật ký mối đe dọa')}}</h1><p>{{tr('Phân trang trực tiếp trên SQLite; tìm kiếm và bộ lọc đều dùng truy vấn tham số hóa.')}}</p></div><span class="heading-tag">{{logs.total}} {{localized_text("SỰ KIỆN","EVENTS")}}</span></header>
-<section class="panel mb-4"><form method="get" action="{{url_for('threat_logs')}}" data-navigation-form><div class="filter-grid">
+<section class="panel mb-4"><form id="threat-log-filters" method="get" action="{{url_for('threat_logs')}}" data-navigation-form><div class="filter-grid">
 <div><label class="form-label" for="q">{{tr('Đường dẫn hoặc IP')}}</label><input class="form-control" id="q" name="q" value="{{logs.query}}" maxlength="500" placeholder="{{localized_text('Tìm kiếm…','Search…')}}"></div>
 <div><label class="form-label" for="action">{{tr('Quyết định')}}</label><select class="form-select" id="action" name="action"><option value="">{{tr('Tất cả')}}</option>{% for value in ['ALLOW','BLOCK','MISS'] %}<option value="{{value}}" {{'selected' if logs.action==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="ml_label">{{tr('Nhãn IDS')}}</label><select class="form-select" id="ml_label" name="ml_label"><option value="">{{tr('Tất cả')}}</option>{% for value in ['benign','suspicious','unavailable','error','skipped'] %}<option value="{{value}}" {{'selected' if logs.ml_label==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="source">{{tr('Nguồn quyết định')}}</label><select class="form-select" id="source" name="source"><option value="">{{tr('Tất cả')}}</option>{% for value in sources %}<option value="{{value}}" {{'selected' if logs.source==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div>
 <div><label class="form-label" for="per_page">{{tr('Dòng / trang')}}</label><select class="form-select" id="per_page" name="per_page">{% for value in [25,50,100] %}<option value="{{value}}" {{'selected' if logs.per_page==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div></div>
-<div class="filter-actions"><button class="btn btn-primary">{{tr('Áp dụng bộ lọc')}}</button><a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a></div></form>
-{{export_form('export_logs', dict(scope='threat_logs', query=logs.query, action=logs.action, ml_label=logs.ml_label, source=logs.source))}}</section>
+</form>
+<div class="filter-actions threat-log-toolbar">
+  <button class="btn btn-primary" type="submit" form="threat-log-filters">{{tr('Áp dụng bộ lọc')}}</button>
+  <a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a>
+  {{export_form('export_logs', dict(scope='threat_logs', query=logs.query, action=logs.action, ml_label=logs.ml_label, source=logs.source))}}
+</div></section>
 <section class="panel">
 <div class="panel-header">
   <h2 id="recorded-events" class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2>
@@ -39,7 +43,7 @@
     <tr>
       <td class="time-cell" data-event-field="time">{{vietnam_format(e.created_at)}}</td>
       <td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td>
-      <td class="path-cell" data-event-field="ip">{{e.client_ip}}</td>
+      <td class="path-cell{% if ':' not in e.client_ip %} event-nowrap{% endif %}" data-event-field="ip">{{e.client_ip}}</td>
       <td class="path-cell">
         <details class="log-path">
           <summary><span class="log-path-preview">{{e.requested_path}}</span></summary>
@@ -48,7 +52,7 @@
         </details>
       </td>
       <td class="score-cell" data-event-field="ids">{{alert_label(e.ml_label)}} · {{'%.3f'|format(e.ml_score) if e.ml_score is not none else 'N/A'}}</td>
-      <td><span class="status {{e.action|lower}}" data-event-field="action">{{alert_label(e.action)}}</span></td>
+      <td><span class="status event-decision {{e.action|lower}}" data-event-field="action">{{alert_label(e.action)}}</span></td>
       <td data-event-field="source">{{alert_label(e.decision_source or 'unavailable')}}</td>
       <td class="event-number" data-event-field="http">{{e.http_status}}</td>
       <td>
@@ -63,14 +67,17 @@
       <td>
         {% if e.reason|length > 120 %}
         <details class="log-reason">
-          <summary>{{e.reason|truncate(100, true)}}</summary>
+          <summary><span class="log-reason-preview">{{e.reason|truncate(100, true)}}</span></summary>
           <div data-event-field="reason">{{e.reason}}</div>
         </details>
         {% else %}
         <span data-event-field="reason">{{e.reason}}</span>
         {% endif %}
       </td>
-      <td><button class="btn btn-outline-primary btn-sm" type="button" data-event-preview data-event-url="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}} · {{localized_text('Xem','View')}}</button></td>
+      <td><button class="btn btn-outline-primary btn-sm" type="button" data-event-preview data-event-url="{{url_for('event_detail',event_id=e.id)}}" aria-label="{{localized_text('Xem sự kiện','View event')}} #{{e.id}}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><use href="{{url_for('static',filename='brand/nav.svg')}}#logs"></use></svg>
+        {{localized_text('Xem','View')}}
+      </button></td>
     </tr>
   {% else %}{{empty_state('Chưa có nhật ký phù hợp','Thử thay đổi từ khóa hoặc bộ lọc.',12,'≡')}}
   {% endfor %}

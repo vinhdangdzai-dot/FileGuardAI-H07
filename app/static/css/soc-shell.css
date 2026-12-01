@@ -70,34 +70,60 @@ code,kbd,pre,samp,.path-cell,.score-cell,.time-cell{font-family:var(--soc-font-m
 .stat-value { font-size: 1.55rem; line-height: 1.2; }
 .soc-status-dot { box-shadow: none; }
 .table-responsive { max-width: 100%; }
+.threat-log-toolbar { align-items: flex-start; }
+.threat-log-toolbar > form { margin-top: 0 !important; min-width: 0; }
+.threat-log-toolbar .export-menu > summary { padding: 10px 16px; }
+.threat-log-toolbar .export-controls .form-select { max-width: 100%; }
+.threat-log-toolbar .export-menu[open] > summary { margin-bottom: 0; }
+
 .threat-log-table {
   table-layout: fixed;
-  min-width: 88rem;
+  min-width: 87.5rem;
 }
 .threat-log-table :is(th, td) {
+  padding: .45rem .6rem;
+  line-height: 1.3;
   white-space: normal;
   overflow-wrap: anywhere;
-  vertical-align: top;
+  vertical-align: middle;
 }
-.threat-log-table .event-time { width: 9rem; }
-.threat-log-table .event-id { width: 4rem; }
-.threat-log-table :is(.event-ip, .event-ids, .event-source, .event-rules) { width: 7rem; }
-.threat-log-table .event-path { width: 12rem; }
-.threat-log-table .event-action { width: 6rem; }
+.threat-log-table tbody tr { height: 60px; }
+.threat-log-table .event-time { width: 8rem; }
+.threat-log-table .event-id { width: 5.25rem; }
+.threat-log-table .event-ip { width: 9.5rem; }
+.threat-log-table .event-ids { width: 7.5rem; }
+.threat-log-table .event-source { width: 7rem; }
+.threat-log-table .event-path { width: 8.5rem; }
+.threat-log-table .event-action { width: 9rem; }
 .threat-log-table .event-http { width: 4rem; }
-.threat-log-table .event-duration { width: 5.5rem; }
-.threat-log-table .event-reason { width: 13rem; }
-.threat-log-table .event-details { width: 6.5rem; }
+.threat-log-table .event-rules { width: 10rem; }
+.threat-log-table .event-duration { width: 5.25rem; }
+.threat-log-table .event-reason { width: 7.5rem; }
+.threat-log-table .event-details { width: 6rem; }
+.threat-log-table :is(.event-id, .event-action, .event-nowrap, .event-decision, .event-number, .event-rule-badges .status) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .threat-log-table .event-number { font-variant-numeric: tabular-nums; }
+.threat-log-table .status { padding: .15rem .4rem; }
 .event-rule-badges { display: flex; flex-wrap: wrap; gap: .25rem; }
-.event-rule-badges .status { padding-inline: .4rem; }
-.log-path > summary { list-style-position: inside; }
-.log-path-preview {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.threat-log-table [data-event-preview] {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .25rem .45rem;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.threat-log-table [data-event-preview] svg { flex: none; }
+:is(.log-path, .log-reason) > summary { list-style-position: inside; }
+:is(.log-path-preview, .log-reason-preview) {
+  display: inline-block;
+  max-width: calc(100% - 1.25em);
+  vertical-align: middle;
+  white-space: nowrap;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
 }
 .log-path > summary::marker, .log-reason > summary::marker { color: var(--muted); }
 .threat-log-table :is(.log-path, .log-reason)[open] > summary { margin-bottom: .5rem; }

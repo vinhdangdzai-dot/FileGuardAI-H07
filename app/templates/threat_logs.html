@@ -1,4 +1,4 @@
-{% from 'components/_export.html' import export_form, export_options with context %}
+{% from 'components/_export.html' import export_form with context %}
 {% extends 'base.html' %}{% block title %}{{localized_text('Nhật ký bảo mật','Threat Logs')}} · CANH GÁC SỐ{% endblock %}
 {% from 'components/_empty_state.html' import empty_state %}
 {% block content %}
@@ -11,14 +11,72 @@
 <div><label class="form-label" for="per_page">{{tr('Dòng / trang')}}</label><select class="form-select" id="per_page" name="per_page">{% for value in [25,50,100] %}<option value="{{value}}" {{'selected' if logs.per_page==value else ''}}>{{alert_label(value)}}</option>{% endfor %}</select></div></div>
 <div class="filter-actions"><button class="btn btn-primary">{{tr('Áp dụng bộ lọc')}}</button><a class="btn btn-outline-secondary" href="{{url_for('threat_logs')}}">{{tr('Đặt lại')}}</a></div></form>
 {{export_form('export_logs', dict(scope='threat_logs', query=logs.query, action=logs.action, ml_label=logs.ml_label, source=logs.source))}}</section>
-<section class="panel"><div class="panel-header"><h2 class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2><span class="panel-caption">{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}}</span></div><div class="table-responsive" tabindex="0"><table class="table logs-table"><thead><tr><th>{{localized_text('Giờ Việt Nam','Vietnam Time')}}</th><th>{{localized_text('Sự kiện','Event')}}</th><th>IP</th><th>{{tr('Đường dẫn')}}</th><th>IDS</th><th>{{tr('Quyết định')}}</th><th>{{tr('Nguồn')}}</th><th>HTTP</th><th>{{tr('Tổng ms')}}</th><th>{{localized_text('Lý do','Reason')}}</th><th>{{localized_text('Chi tiết','Details')}}</th></tr></thead><tbody>
-{% for e in logs.items %}<tr><td class="time-cell">{{vietnam_format(e.created_at)}}</td><td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td><td class="path-cell">{{e.client_ip}}</td><td class="path-cell"><details>
-<summary><span class="log-path-preview">{{e.requested_path}}</span></summary>
-<code class="log-path-full" data-copy-value>{{e.requested_path}}</code>
-<button type="button" class="btn btn-outline-secondary btn-sm" data-copy-path data-copied="{{localized_text('Đã sao chép','Copied')}}">{{localized_text('Sao chép','Copy')}}</button>
-</details></td><td class="score-cell">{{alert_label(e.ml_label)}} · {{'%.3f'|format(e.ml_score) if e.ml_score is not none else 'N/A'}}</td><td><span class="status {{e.action|lower}}">{{alert_label(e.action)}}</span></td><td>{{alert_label(e.decision_source or 'unavailable')}}</td><td>{{e.http_status}}{% for code in e.alert_codes %}{% set alert = alert_message(code) %} <span class="status {{alert.tone}}" title="{{alert.title}}">{{code}}</span>{% endfor %}</td><td>{{'%.3f'|format(e.total_ms) if e.total_ms is not none else 'N/A'}}</td><td class="log-reason">{{e.reason}}</td><td>
-<button class="btn btn-outline-primary btn-sm" type="button" data-event-preview data-event-url="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}} · {{localized_text('Xem','View')}}</button>
-</td></tr>{% else %}{{empty_state('Chưa có nhật ký phù hợp','Thử thay đổi từ khóa hoặc bộ lọc.',11,'≡')}}{% endfor %}</tbody></table></div>
+<section class="panel">
+<div class="panel-header">
+  <h2 id="recorded-events" class="soc-section-title">{{tr('Sự kiện đã ghi nhận')}}</h2>
+  <span class="panel-caption">{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}}</span>
+</div>
+<div class="table-responsive" role="region" aria-labelledby="recorded-events" tabindex="0">
+<table class="table logs-table threat-log-table">
+  <thead>
+    <tr>
+      <th scope="col" class="event-time">{{localized_text('Giờ Việt Nam','Vietnam Time')}}</th>
+      <th scope="col" class="event-id">{{localized_text('Sự kiện','Event')}}</th>
+      <th scope="col" class="event-ip">IP</th>
+      <th scope="col" class="event-path">{{tr('Đường dẫn')}}</th>
+      <th scope="col" class="event-ids">IDS</th>
+      <th scope="col" class="event-action">{{tr('Quyết định')}}</th>
+      <th scope="col" class="event-source">{{tr('Nguồn')}}</th>
+      <th scope="col" class="event-http">HTTP</th>
+      <th scope="col" class="event-rules">{{localized_text('Mã quy tắc','Rule codes')}}</th>
+      <th scope="col" class="event-duration">{{tr('Tổng ms')}}</th>
+      <th scope="col" class="event-reason">{{localized_text('Lý do','Reason')}}</th>
+      <th scope="col" class="event-details">{{localized_text('Chi tiết','Details')}}</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for e in logs.items %}
+    <tr>
+      <td class="time-cell" data-event-field="time">{{vietnam_format(e.created_at)}}</td>
+      <td><a href="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}}</a></td>
+      <td class="path-cell" data-event-field="ip">{{e.client_ip}}</td>
+      <td class="path-cell">
+        <details class="log-path">
+          <summary><span class="log-path-preview">{{e.requested_path}}</span></summary>
+          <code class="log-path-full" data-copy-value data-event-field="path">{{e.requested_path}}</code>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-path data-copied="{{localized_text('Đã sao chép','Copied')}}">{{localized_text('Sao chép','Copy')}}</button>
+        </details>
+      </td>
+      <td class="score-cell" data-event-field="ids">{{alert_label(e.ml_label)}} · {{'%.3f'|format(e.ml_score) if e.ml_score is not none else 'N/A'}}</td>
+      <td><span class="status {{e.action|lower}}" data-event-field="action">{{alert_label(e.action)}}</span></td>
+      <td data-event-field="source">{{alert_label(e.decision_source or 'unavailable')}}</td>
+      <td class="event-number" data-event-field="http">{{e.http_status}}</td>
+      <td>
+        <div class="event-rule-badges" data-event-field="rules">
+          {% for code in e.alert_codes %}
+            {% set alert = alert_message(code) %}
+            <span class="status {{alert.tone}}" title="{{alert.title}}">{{code}}</span>
+          {% else %}—{% endfor %}
+        </div>
+      </td>
+      <td class="event-number" data-event-field="duration">{{'%.3f'|format(e.total_ms) if e.total_ms is not none else 'N/A'}}</td>
+      <td>
+        {% if e.reason|length > 120 %}
+        <details class="log-reason">
+          <summary>{{e.reason|truncate(100, true)}}</summary>
+          <div data-event-field="reason">{{e.reason}}</div>
+        </details>
+        {% else %}
+        <span data-event-field="reason">{{e.reason}}</span>
+        {% endif %}
+      </td>
+      <td><button class="btn btn-outline-primary btn-sm" type="button" data-event-preview data-event-url="{{url_for('event_detail',event_id=e.id)}}">#{{e.id}} · {{localized_text('Xem','View')}}</button></td>
+    </tr>
+  {% else %}{{empty_state('Chưa có nhật ký phù hợp','Thử thay đổi từ khóa hoặc bộ lọc.',12,'≡')}}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 <nav class="soc-pagination" aria-label="{{localized_text('Phân trang nhật ký','Log pagination')}}">{% if logs.page>1 %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page-1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('← Trang trước')}}</a>{% endif %}<span>{{localized_text('Trang','Page')}} {{logs.page}} / {{logs.pages}} · {{logs.total}} {{localized_text('bản ghi','records')}}</span>{% if logs.page<logs.pages %}<a class="btn btn-outline-primary" href="{{url_for('threat_logs',page=logs.page+1,per_page=logs.per_page,q=logs.query,action=logs.action,ml_label=logs.ml_label,source=logs.source)}}">{{tr('Trang sau →')}}</a>{% endif %}</nav></section>
 <dialog class="event-drawer" id="event-drawer" aria-labelledby="event-drawer-title">
   <form method="dialog"><button class="btn btn-outline-secondary btn-sm">{{localized_text('Đóng','Close')}}</button></form>
@@ -31,6 +89,8 @@
     <dt>{{tr('Quyết định')}}</dt><dd data-detail="action"></dd>
     <dt>{{tr('Nguồn')}}</dt><dd data-detail="source"></dd>
     <dt>HTTP</dt><dd data-detail="http"></dd>
+    <dt>{{localized_text('Mã quy tắc','Rule codes')}}</dt><dd data-detail="rules"></dd>
+    <dt>{{tr('Tổng ms')}}</dt><dd data-detail="duration"></dd>
     <dt>{{localized_text('Lý do','Reason')}}</dt><dd data-detail="reason"></dd>
   </dl>
   <a class="btn btn-primary" data-detail-link>{{localized_text('Mở hồ sơ sự kiện','Open full event')}}</a>

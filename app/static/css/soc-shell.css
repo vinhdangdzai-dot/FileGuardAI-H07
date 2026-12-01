@@ -1,7 +1,6 @@
 body{font-family:var(--soc-font-ui)}
 code,kbd,pre,samp,.path-cell,.score-cell,.time-cell{font-family:var(--soc-font-mono)}
 .sidebar{background:linear-gradient(180deg,var(--chrome),var(--soc-bg))}
-.logs-table :is(th,td):is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(10)){white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .logs-table :is(.path-cell,.reason-cell){min-width:12rem}
 .side-nav .nav-section{margin:.8rem 0 .15rem}
 .soc-distribution{display:grid;grid-template-columns:minmax(6rem,1fr) 2fr;gap:.6rem;align-items:center}
@@ -71,13 +70,47 @@ code,kbd,pre,samp,.path-cell,.score-cell,.time-cell{font-family:var(--soc-font-m
 .stat-value { font-size: 1.55rem; line-height: 1.2; }
 .soc-status-dot { box-shadow: none; }
 .table-responsive { max-width: 100%; }
-.log-path-preview { display: block; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.log-path-full { display: block; width: min(24rem, 65vw); max-width: 100%; overflow-x: auto; white-space: pre; }
-.log-reason { min-width: 16rem; white-space: normal; overflow-wrap: anywhere; }
+.threat-log-table {
+  table-layout: fixed;
+  min-width: 88rem;
+}
+.threat-log-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.threat-log-table .event-time { width: 9rem; }
+.threat-log-table .event-id { width: 4rem; }
+.threat-log-table :is(.event-ip, .event-ids, .event-source, .event-rules) { width: 7rem; }
+.threat-log-table .event-path { width: 12rem; }
+.threat-log-table .event-action { width: 6rem; }
+.threat-log-table .event-http { width: 4rem; }
+.threat-log-table .event-duration { width: 5.5rem; }
+.threat-log-table .event-reason { width: 13rem; }
+.threat-log-table .event-details { width: 6.5rem; }
+.threat-log-table .event-number { font-variant-numeric: tabular-nums; }
+.event-rule-badges { display: flex; flex-wrap: wrap; gap: .25rem; }
+.event-rule-badges .status { padding-inline: .4rem; }
+.log-path > summary { list-style-position: inside; }
+.log-path-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.log-path > summary::marker, .log-reason > summary::marker { color: var(--muted); }
+.threat-log-table :is(.log-path, .log-reason)[open] > summary { margin-bottom: .5rem; }
+.log-path-full {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-block-end: .5rem;
+}
 .event-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(100%, 34rem); height: 100%; max-height: none;
   padding: 1.25rem; border: 1px solid var(--line); background: var(--surface); color: var(--text); overflow: auto; }
 .event-drawer::backdrop { background: rgb(0 0 0 / .55); }
-.event-drawer pre { white-space: pre; overflow-x: auto; color: var(--text); }
+.event-drawer pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .event-drawer dd, .event-drawer p { overflow-wrap: anywhere; }
 @media (min-width: 1200px) {
   .topbar, .topbar-inner { min-height: 60px; }
@@ -180,8 +213,6 @@ code,kbd,pre,samp,.path-cell,.score-cell,.time-cell{font-family:var(--soc-font-m
 #overview ~ .chart-grid .chart-area { height: clamp(13rem, 28vh, 17rem); }
 #overview ~ .chart-grid .chart-box { height: clamp(11rem, 24vh, 15rem); }
 .table-responsive { min-width: 0; }
-.logs-table td.log-reason, .logs-table .reason-cell { white-space: normal; overflow-wrap: anywhere; }
-.logs-table td.path-cell:has([data-copy-value]) { white-space: normal; }
 @media (max-width: 900px) {
   .public-shell .main-content { padding-inline: 14px; }
   .overview-actions { justify-content: flex-start; }

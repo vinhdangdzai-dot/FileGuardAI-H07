@@ -23,17 +23,18 @@
     }
     const trigger = event.target.closest('[data-event-preview]');
     if (!trigger) return;
-    if (typeof drawer.showModal !== 'function') {
+    if (typeof drawer?.showModal !== 'function') {
       location.assign(trigger.dataset.eventUrl);
       return;
     }
-    const cells = trigger.closest('tr').cells;
-    const values = {time:cells[0].textContent, ip:cells[2].textContent,
-      path:cells[3].querySelector('[data-copy-value]').textContent, ids:cells[4].textContent,
-      action:cells[5].textContent, source:cells[6].textContent, http:cells[7].textContent,
-      reason:cells[9].textContent};
-    for (const [key, value] of Object.entries(values)) {
-      drawer.querySelector('[data-detail=' + key + ']').textContent = value;
+    const row = trigger.closest('tr');
+    for (const field of row.querySelectorAll('[data-event-field]')) {
+      const target = drawer.querySelector('[data-detail="' + field.dataset.eventField + '"]');
+      if (!target) continue;
+      const badges = [...field.querySelectorAll('.status')];
+      target.textContent = badges.length
+        ? badges.map(badge => badge.textContent).join(' · ')
+        : field.textContent.trim();
     }
     drawer.querySelector('[data-detail-link]').href = trigger.dataset.eventUrl;
     drawer.showModal();
